@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NerveSpeed — Estimate Your Nerve Conduction Velocity</title>
+<title>NerveSpeed v2 — foot-minus-hand reaction delay and apparent conduction speed</title>
 <style>
   :root{
     --bg:#f4f5fb; --card:#ffffff; --ink:#1a1c2e; --muted:#5d6079;
@@ -79,32 +79,34 @@
   .hidden{display:none!important}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1a1c2e;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);z-index:50;opacity:0;transition:.2s;pointer-events:none}
   .toast.show{opacity:1}
+  .slider-row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+  .slider-row input[type=range]{flex:1;min-width:140px}
+  .next{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .kbd{font-family:ui-monospace,Menlo,monospace;background:#eef0f8;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="app">
     <div class="logo">⚡</div>
-    <div><h1>NerveSpeed <span class="chip" style="vertical-align:middle">v1</span></h1>
-      <div class="sub">Estimate your nerve conduction velocity from reaction time — an educational neuroscience tool</div></div>
+    <div><h1>NerveSpeed <span class="chip" style="vertical-align:middle">v2</span></h1>
+      <div class="sub">How much slower is your toe than your finger, and what does that say about nerve conduction? An educational physiology tool.</div></div>
   </header>
 
   <div class="card intro" style="margin-top:14px">
-    <span class="pill">Why this is fascinating</span>
+    <span class="pill">The idea, and its honest catch</span>
     <div class="intro">
-      <p>When you react to a flash, the signal makes a round trip through your nervous system: eye → brain → spinal cord →
-      <b>peripheral nerve</b> → muscle. The trip to your <b>foot</b> is longer than the trip to your <b>hand</b> — by about a
-      metre of nerve. So if you respond to the same flash with a <b>finger tap</b> versus a <b>toe tap</b>, the foot is
-      measurably slower, and that extra delay over the extra distance estimates how fast your nerves conduct.</p>
-      <p>Real peripheral nerves carry signals at roughly <b>50 m/s</b> (≈180 km/h). This tool measures an <b>apparent</b>
-      signal speed and is honest about why it usually comes out lower — the foot is also slower for <b>biomechanical</b>
-      reasons, not just nerve length. That gap is the lesson: <b>most of your reaction time is brain processing, not nerve
-      travel.</b></p>
+      <p>React to the same flash with a <b>finger tap</b> and with a <b>toe tap</b>. The command to the foot travels roughly
+      60 cm further (cortex → spinal cord → leg), so the toe responds later. Dividing the extra distance by the extra delay
+      gives an <b>apparent</b> conduction speed.</p>
+      <p>Real motor nerves conduct at about <b>50 m/s</b>, so 60 cm costs only ~12 ms. Measured foot−hand delays are usually
+      30–50 ms, because the foot is also slower to <b>move</b>. So this tool reports the delay first, with a proper
+      confidence interval, and then shows exactly how the "speed" depends on what you assume about that movement delay.
+      That dependence is the lesson: it is why a clinical nerve conduction study stimulates the nerve directly.</p>
     </div>
   </div>
 
   <div class="grid two" style="margin-top:18px">
-    <!-- LEFT -->
     <div class="grid">
       <div class="card">
         <h2><span class="step">1</span> Setup</h2>
@@ -112,37 +114,41 @@
           <input type="number" id="height" value="170" min="120" max="210"> cm
           <button class="btn sm" id="btnEstimate">estimate path lengths</button></label>
         <div class="row" style="margin-top:6px">
-          <label class="optc">nerve path to hand <input type="number" id="Lhand" value="75"> cm</label>
+          <label class="optc">path to hand <input type="number" id="Lhand" value="75"> cm</label>
           <label class="optc">to foot <input type="number" id="Lfoot" value="136"> cm</label>
         </div>
-        <label class="opt">Trials per block
-          <select id="nTrials"><option>8</option><option selected>12</option><option>16</option><option>20</option></select>
-          <span class="chip">more trials → tighter estimate</span></label>
-        <p class="lead" style="margin-top:12px"><b>No equipment to test yourself?</b> Simulate a responder and watch the
-        whole pipeline (the maths is identical to the real test):</p>
+        <p class="lead" style="margin:6px 0 0">Better than the height estimate: only the difference matters for the speed, so with a tape measure from the bump at the base of the neck (C7) to the fingertip along the arm, and from C7 down the spine and leg to the big toe, and enter those two.</p>
+        <label class="opt">Trials per condition
+          <select id="nTrials"><option>12</option><option>20</option><option selected>30</option><option>40</option></select>
+          <span class="chip" id="planChip">aim for 30 or more</span></label>
+        <label class="opt">Order
+          <select id="design"><option value="abba" selected>ABBA: hand, foot, foot, hand (cancels fatigue drift)</option>
+            <option value="blocked">Blocked: all hand, then all foot</option></select></label>
+        <p class="lead" style="margin-top:12px"><b>Simulate a responder</b> (ex-Gaussian reaction times, keyboard polling,
+        anticipations and lapses; the analysis is identical to the live test):</p>
         <div class="row">
-          <button class="btn ghost sm" data-demo="typical">🙂 Typical responder</button>
-          <button class="btn ghost sm" data-demo="fast">⚡ Fast responder</button>
+          <button class="btn ghost sm" data-demo="typical">🙂 Typical</button>
+          <button class="btn ghost sm" data-demo="fast">⚡ Fast</button>
           <button class="btn ghost sm" data-demo="chilled">🧊 Slowed conduction</button>
-          <button class="btn ghost sm" data-demo="ideal">🎯 Idealized (no confound)</button>
+          <button class="btn ghost sm" data-demo="ideal">🎯 No foot movement delay</button>
         </div>
         <div class="row" style="margin-top:8px">
-          <label class="optc">variability <input type="range" id="demoNoise" min="0" max="100" value="35" style="width:90px"><span id="demoNoiseV" class="chip">35%</span></label>
+          <label class="optc"><input type="checkbox" id="demoDrift"> add fatigue drift (+0.5 ms per trial)</label>
           <label class="optc"><input type="checkbox" id="demoSeed" checked> seeded</label>
         </div>
       </div>
 
       <div class="card">
         <h2><span class="step">2</span> Run the test</h2>
-        <p class="lead">When the box turns <b>green</b> and says <b>TAP</b>, respond <b>instantly</b> — press <b>Space</b> or
-        click/tap the box. Don't anticipate (taps before green are rejected). Do a <b>Hand</b> block (finger) and a
-        <b>Foot</b> block (tap with your toe — put the keyboard on the floor, or tap the box on a touchscreen).</p>
-        <div class="stim ready" id="stim" tabindex="0">Press “Start hand block”<small id="stimSub">finger on Space / click</small></div>
+        <p class="lead">Respond the instant the box turns <b>green</b>: press <span class="kbd">Space</span> or tap the box.
+        Responses before green are discarded. For foot blocks, put the keyboard on the floor and tap Space with your big toe
+        (or tap the box on a touchscreen with your foot). Keep the same posture for every block.</p>
+        <div class="stim ready" id="stim" tabindex="0">Press “Start next block”<small id="stimSub">first block: hand</small></div>
         <div class="blockbtns">
-          <button class="btn primary" id="btnHand">▶ Start hand block</button>
-          <button class="btn primary" id="btnFoot">▶ Start foot block</button>
+          <button class="btn primary" id="btnNext">▶ Start next block</button>
           <button class="btn" id="btnReset">Reset</button>
         </div>
+        <div class="next" id="nextInfo">Sequence: —</div>
         <div class="prog"><i id="prog"></i></div>
         <div class="statusline">
           <span class="chip" id="sHand">hand: 0 valid</span>
@@ -152,28 +158,30 @@
       </div>
     </div>
 
-    <!-- RIGHT -->
     <div class="card" id="resultsCard">
       <h2><span class="step">3</span> Result</h2>
-      <div id="emptyResult" class="empty">Run a hand block and a foot block (or simulate) to estimate your nerve conduction velocity.</div>
+      <div id="emptyResult" class="empty">Complete the sequence (or simulate) to see your foot−hand delay.</div>
       <div id="resultBody" class="hidden">
         <div class="result-head">
-          <div><div class="big"><span id="ncvVal">—</span><small> m/s</small></div>
-            <div class="ci" id="ncvCi">apparent conduction speed</div></div>
+          <div><div class="big"><span id="dVal">—</span><small> ms</small></div>
+            <div class="ci" id="dCi">foot − hand delay</div></div>
           <div class="badges"><div class="conf v-none" id="confBadge">—</div><div class="verdict v-none" id="verdict">—</div></div>
         </div>
         <div class="metrics">
           <div class="metric"><div class="k">Median RT · hand</div><div class="v" id="mRtH">—</div></div>
           <div class="metric"><div class="k">Median RT · foot</div><div class="v" id="mRtF">—</div></div>
-          <div class="metric"><div class="k">Δ foot − hand</div><div class="v" id="mDrt">—</div></div>
-          <div class="metric"><div class="k">Processing time</div><div class="v" id="mProc">—</div></div>
+          <div class="metric"><div class="k">Apparent speed</div><div class="v" id="mV">—</div></div>
+          <div class="metric"><div class="k">Beyond conduction*</div><div class="v" id="mNon">—</div></div>
           <div class="metric"><div class="k">Valid trials</div><div class="v" id="mN">—</div></div>
-          <div class="metric"><div class="k">Anticipations</div><div class="v" id="mAnt">—</div></div>
+          <div class="metric"><div class="k">Early / lapses</div><div class="v" id="mAnt">—</div></div>
         </div>
+        <div class="slider-row">Assumed foot movement delay
+          <input type="range" id="bAssumed" min="0" max="50" value="0"><span class="chip" id="bV">0 ms</span>
+          <span>→ implied conduction speed <b id="vImplied">—</b></span></div>
         <canvas id="chart" class="chart" width="900" height="220"></canvas>
-        <div class="clabel">Reaction-time distributions — each dot is a trial; vertical tick = median.</div>
-        <canvas id="line" class="chart" width="900" height="200"></canvas>
-        <div class="clabel">RT vs nerve path length — the slope is 1 / conduction velocity; the intercept is non-conduction (brain + movement) time.</div>
+        <div class="clabel">Reaction-time distributions: each dot is a trial, the tick is the median.</div>
+        <canvas id="sens" class="chart" width="900" height="200"></canvas>
+        <div class="clabel">Implied conduction speed for each assumed foot movement delay, with its 95% band. The grey band is the textbook 45–60 m/s.</div>
         <div class="interp" id="interp"></div>
         <div class="export-row">
           <button class="btn sm" id="btnCsv">⬇ Trials CSV</button>
@@ -183,8 +191,8 @@
         </div>
         <div class="session hidden" id="sessionBox">
           <h3>Measurement session</h3>
-          <table class="sess"><thead><tr><th>#</th><th>Source</th><th class="num">NCV m/s</th><th class="num">ΔRT ms</th>
-            <th class="num">Proc ms</th><th>Conf.</th><th></th></tr></thead><tbody id="sessBody"></tbody></table>
+          <table class="sess"><thead><tr><th>#</th><th>Source</th><th class="num">Δ ms</th><th class="num">95% CI</th>
+            <th class="num">Apparent m/s</th><th>Conf.</th><th></th></tr></thead><tbody id="sessBody"></tbody></table>
           <div class="sess-sum" id="sessSum"></div>
           <button class="btn sm" id="btnClearSess" style="margin-top:8px">Clear session</button>
         </div>
@@ -194,292 +202,177 @@
 
   <footer>
     <div class="disc">
-      <b>Not a medical device.</b> NerveSpeed is an educational toy that estimates an <i>apparent</i> signal speed from
-      reaction time; it is <b>not</b> a nerve conduction study. Real clinical NCV stimulates a nerve at two points and
-      records the muscle, removing the brain-processing and biomechanical components that dominate here. Results are not
-      diagnostic.
-      <details><summary>Background &amp; selected reading (verify before citing)</summary>
+      <b>Not a medical device.</b> NerveSpeed estimates a reaction-time difference and an <i>apparent</i> signal speed. It
+      is <b>not</b> a nerve conduction study and cannot detect neuropathy. *"Beyond conduction" is the delay left after
+      subtracting what 50 m/s conduction would explain. Method and validation: README and <code>validation/RESULTS.md</code>.
+      <details><summary>Background &amp; reading (verify before citing)</summary>
         <ul class="refs">
-          <li>Peripheral motor nerve conduction velocity in healthy adults ≈ 45–55 m/s.</li>
-          <li>Simple visual reaction time ≈ 200–270 ms; most of it is sensory + central processing, not conduction.</li>
-          <li>Classic teaching activity: reaction-time difference between near and far body sites to illustrate conduction delay.</li>
-          <li>Conduction velocity falls with cooling and with demyelinating neuropathy — a reason real tests control temperature.</li>
+          <li>Healthy adult motor nerve conduction velocity ≈ 45–60 m/s; it falls with cooling (≈ 1.5–2 m/s per °C).</li>
+          <li>Simple visual reaction time ≈ 200–270 ms and is right-skewed (often modelled as ex-Gaussian).</li>
+          <li>Hodges JL, Lehmann EL (1963). Estimates of location based on rank tests. Ann Math Stat 34:598–611.</li>
+          <li>Efron B, Tibshirani R (1993). An Introduction to the Bootstrap. Chapman &amp; Hall.</li>
         </ul></details>
     </div>
   </footer>
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="core.js"></script>
 <script>
 "use strict";
-/* =========================================================================
-   NerveSpeed v1 — estimate nerve conduction velocity from reaction time.
-   Pure client-side, no dependencies.
-   reaction times (hand vs foot) -> median RTs -> ΔRT / Δpath = velocity,
-   with bootstrap CI; intercept = non-conduction (processing) time.
-   ========================================================================= */
-const $=id=>document.getElementById(id);
+/* NerveSpeed v2 UI. All statistics live in core.js (tested by validation/run.js). */
+const $=id=>document.getElementById(id), C=window.NerveCore;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const State={ trials:{hand:[],foot:[]}, running:null, idx:0, N:12, stimOn:false, t0:0,
+const State={ trials:{hand:[],foot:[]}, seq:[], blockIdx:0, running:null, idx:0, perBlock:0, stimOn:false, t0:0, k:0,
   goTimer:null, nextTimer:null, results:null, session:[], sourceLabel:'live' };
-function stopTimers(){ clearTimeout(State.goTimer); clearTimeout(State.nextTimer); }
-
-const mean=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
-const std=a=>{ if(a.length<2)return 0; const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/(a.length-1)); };
-function median(a){ const b=[...a].filter(v=>isFinite(v)).sort((x,y)=>x-y),m=b.length>>1; return b.length?(b.length%2?b[m]:(b[m-1]+b[m])/2):0; }
-function quantile(a,q){ const b=[...a].sort((x,y)=>x-y); if(!b.length)return 0; const i=clamp(Math.floor(q*(b.length-1)),0,b.length-1); return b[i]; }
-function mulberry32(seed){ let t=seed>>>0; return ()=>{ t+=0x6D2B79F5; let r=Math.imul(t^(t>>>15),1|t); r^=r+Math.imul(r^(r>>>7),61|r); return ((r^(r>>>14))>>>0)/4294967296; }; }
 let RNG=Math.random;
-function gauss(sd){ let u=0,v=0; while(u===0)u=RNG(); while(v===0)v=RNG(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*sd; }
+function stopTimers(){ clearTimeout(State.goTimer); clearTimeout(State.nextTimer); }
+function paths(){ return { Lh:(+$('Lhand').value||75)/100, Lf:(+$('Lfoot').value||136)/100 }; }
 
-const validRT=rt=>rt>=100&&rt<=800;   // reject anticipations (<100) and lapses (>800)
+$('btnEstimate').onclick=()=>{ const p=C.pathsFromHeight(clamp(+$('height').value||170,120,210));
+  $('Lhand').value=Math.round(p.hand*100); $('Lfoot').value=Math.round(p.foot*100); toast('Estimated from height; adjust if you like.'); reanalyze(); };
+['Lhand','Lfoot'].forEach(id=>$(id).onchange=reanalyze);
 
-/* =========================================================================
-   PATH LENGTHS from height
-   ========================================================================= */
-$('btnEstimate').onclick=()=>{ const H=clamp(+$('height').value||170,120,210);
-  $('Lhand').value=Math.round(0.44*H); $('Lfoot').value=Math.round(0.80*H);
-  toast('Estimated from height — adjust if you like.'); };
-
-/* =========================================================================
-   LIVE TEST — block runner
-   ========================================================================= */
-const stim=$('stim');
-$('nTrials').onchange=()=>{ State.N=+$('nTrials').value; };
-$('btnHand').onclick=()=>startBlock('hand');
-$('btnFoot').onclick=()=>startBlock('foot');
+/* ---------- live test: a sequence of blocks ---------- */
+function buildSeq(){ const n=+$('nTrials').value, half=Math.ceil(n/2);
+  return $('design').value==='blocked' ? [['hand',n],['foot',n]] : [['hand',half],['foot',half],['foot',n-half],['hand',n-half]]; }
+function seqText(){ return State.seq.map(([c,n],i)=>(i===State.blockIdx?'▶ ':'')+c+' ×'+n).join(' · '); }
+function freshSession(){ stopTimers(); State.trials={hand:[],foot:[]}; State.seq=buildSeq(); State.blockIdx=0; State.k=0; State.running=null; State.sourceLabel='live'; State.truth=null; }
+$('design').onchange=$('nTrials').onchange=()=>{ if(!State.running){ freshSession(); updateStatus(); } };
+$('btnNext').onclick=()=>{ if(State.running) return;
+  if(State.sourceLabel!=='live'||!State.seq.length||State.blockIdx>=State.seq.length) freshSession();
+  const [cond,n]=State.seq[State.blockIdx]; State.running=cond; State.perBlock=n; State.idx=0;
+  $('btnNext').disabled=true; nextTrial(); };
 $('btnReset').onclick=resetAll;
+const stim=$('stim');
+function nextTrial(){ if(!State.running) return; if(State.idx>=State.perBlock){ endBlock(); return; }
+  stim.className='stim ready'; stim.innerHTML='wait for green…<small>'+(State.running==='hand'?'finger':'big toe')+' · trial '+(State.idx+1)+' / '+State.perBlock+'</small>';
+  State.stimOn=false; clearTimeout(State.goTimer); State.goTimer=setTimeout(showGo,1100+Math.random()*2400); }
+function showGo(){ if(!State.running) return; stim.className='stim go'; stim.innerHTML='TAP!<small>now</small>';
+  // rAF timestamp: same clock as event.timeStamp; the paint follows within one frame (a constant that cancels in foot−hand)
+  requestAnimationFrame(ts=>{ if(State.running){ State.stimOn=true; State.t0=ts; } }); }
+function respond(ev){ if(!State.running) return; const now=(ev&&ev.timeStamp)||performance.now();
+  if(!State.stimOn){ clearTimeout(State.goTimer); stim.className='stim too'; stim.innerHTML='Too soon!<small>wait for green, retrying</small>';
+    State.trials[State.running].push({rt:NaN,anticip:true,seq:State.k++}); State.nextTimer=setTimeout(nextTrial,900); return; }
+  const rt=now-State.t0; State.stimOn=false; State.trials[State.running].push({rt,anticip:false,seq:State.k++});
+  stim.className='stim'; stim.innerHTML='<span class="rtbig">'+Math.round(rt)+' ms</span><small>'+(C.validRT(rt)?'good':rt<C.RT_MIN?'too fast (discarded)':'too slow (discarded)')+'</small>';
+  $('sLast').textContent='last: '+Math.round(rt)+' ms'; State.idx++; updateStatus(); State.nextTimer=setTimeout(nextTrial,750); }
+function endBlock(){ State.running=null; State.blockIdx++; $('btnNext').disabled=false;
+  const done=State.blockIdx>=State.seq.length;
+  stim.className='stim ready'; stim.innerHTML=done?'Sequence complete ✓<small>see your result</small>':'Block done ✓<small>next: '+State.seq[State.blockIdx][0]+' (press Start next block)</small>';
+  updateStatus(); reanalyze(); }
+function updateStatus(){ const v=c=>State.trials[c].filter(t=>C.validRT(t.rt)).length;
+  $('sHand').textContent='hand: '+v('hand')+' valid'; $('sFoot').textContent='foot: '+v('foot')+' valid';
+  $('prog').style.width=State.running?Math.round(State.idx/State.perBlock*100)+'%':'0%';
+  $('nextInfo').textContent='Sequence: '+(State.seq.length?seqText():'—'); }
+document.addEventListener('keydown',e=>{ if(e.code==='Space'&&State.running){ e.preventDefault(); if(!e.repeat) respond(e); } });
+stim.addEventListener('pointerdown',e=>{ if(State.running){ e.preventDefault(); respond(e); } });
 
-function startBlock(cond){
-  if(State.running) return;
-  stopTimers();
-  State.N=+$('nTrials').value; State.running=cond; State.idx=0; State.sourceLabel='live';
-  State.trials[cond]=[];
-  $('btnHand').disabled=$('btnFoot').disabled=true;
-  $('stimSub').textContent = cond==='hand'?'finger on Space / click':'toe on Space / tap the box';
-  nextTrial();
-}
-function nextTrial(){
-  if(!State.running) return;
-  if(State.idx>=State.N){ endBlock(); return; }
-  stim.className='stim ready'; stim.innerHTML='wait for green…<small>trial '+(State.idx+1)+' / '+State.N+'</small>';
-  State.stimOn=false;
-  const fore=1100+RNG()*2400;                 // random foreperiod 1.1–3.5 s
-  clearTimeout(State.goTimer);
-  State.goTimer=setTimeout(showGo,fore);
-}
-function showGo(){
-  if(!State.running) return;
-  stim.className='stim go'; stim.innerHTML='TAP!<small>now</small>';
-  requestAnimationFrame(ts=>{ if(State.running) { State.stimOn=true; State.t0=performance.now(); } });
-}
-function respond(){
-  if(!State.running) return;
-  if(!State.stimOn){ // responded too early
-    clearTimeout(State.goTimer);
-    stim.className='stim too'; stim.innerHTML='Too soon!<small>wait for green — retrying</small>';
-    State.trials[State.running].push({rt:NaN,anticip:true});
-    State.nextTimer=setTimeout(nextTrial,900); return;
-  }
-  const rt=performance.now()-State.t0; State.stimOn=false;
-  State.trials[State.running].push({rt,anticip:false});
-  const ok=validRT(rt);
-  stim.className='stim'; stim.innerHTML='<span class="rtbig">'+Math.round(rt)+' ms</span><small>'+(ok?'good':rt<100?'too fast (rejected)':'too slow (rejected)')+'</small>';
-  $('sLast').textContent='last: '+Math.round(rt)+' ms';
-  State.idx++; updateStatus(); State.nextTimer=setTimeout(nextTrial,750);
-}
-function endBlock(){
-  State.running=null; $('btnHand').disabled=$('btnFoot').disabled=false;
-  stim.className='stim ready'; stim.innerHTML='Block done ✓<small>run the other block</small>';
-  updateStatus(); maybeAnalyze();
-}
-function updateStatus(){
-  const vh=State.trials.hand.filter(t=>validRT(t.rt)).length, vf=State.trials.foot.filter(t=>validRT(t.rt)).length;
-  $('sHand').textContent='hand: '+vh+' valid'; $('sFoot').textContent='foot: '+vf+' valid';
-  $('prog').style.width=State.running?Math.round(State.idx/State.N*100)+'%':'0%';
-}
-/* input handlers */
-document.addEventListener('keydown',e=>{ if(e.code==='Space'&&State.running){ e.preventDefault(); if(!e.repeat) respond(); } });
-stim.addEventListener('pointerdown',e=>{ if(State.running){ e.preventDefault(); respond(); } });
-
-function maybeAnalyze(){
-  const vh=State.trials.hand.filter(t=>validRT(t.rt)), vf=State.trials.foot.filter(t=>validRT(t.rt));
-  if(vh.length>=3&&vf.length>=3){ State.results=analyze(); renderResult(State.results); }
-}
-
-/* =========================================================================
-   SIMULATION
-   ========================================================================= */
-const SCEN={
-  typical:{vTrue:50,central:215,biomech:28,noiseBase:30,label:'Typical'},
-  fast:   {vTrue:55,central:178,biomech:22,noiseBase:22,label:'Fast'},
-  chilled:{vTrue:28,central:232,biomech:30,noiseBase:34,label:'Slowed conduction'},
-  ideal:  {vTrue:50,central:215,biomech:0, noiseBase:10,label:'Idealized'},
-};
-$('demoNoise').oninput=function(){ $('demoNoiseV').textContent=this.value+'%'; };
+/* ---------- simulation ---------- */
 document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>simulate(b.dataset.demo));
-function simulate(key){
-  const sc=SCEN[key]; RNG=$('demoSeed').checked?mulberry32(0x33+key.length*17+Math.round(sc.vTrue*9)):Math.random;
-  // simulations use many trials so the small hand-vs-foot ΔRT is resolved above the noise
-  const N=40, noise=sc.noiseBase*(0.4+ (+$('demoNoise').value/100)*1.2);
-  const Lh=(+$('Lhand').value||75)/100, Lf=(+$('Lfoot').value||136)/100;
-  const gen=(Lm,extra)=>{ const arr=[];
-    for(let i=0;i<N;i++){ let rt=sc.central+extra+Lm/sc.vTrue*1000+gauss(noise);
-      if(RNG()<0.05) rt=60+RNG()*35;            // occasional anticipation
-      else if(RNG()<0.04) rt=820+RNG()*200;     // occasional lapse
-      arr.push({rt,anticip:rt<100}); } return arr; };
-  State.trials.hand=gen(Lh,0); State.trials.foot=gen(Lf,sc.biomech);
-  State.sourceLabel='sim:'+sc.label; State.running=null; updateStatus();
-  State.results=analyze(); renderResult(State.results);
-}
+function simulate(key){ const sc=C.SCENARIOS[key], {Lh,Lf}=paths();
+  const seed=$('demoSeed').checked?(0x33+key.length*17+Math.round(sc.vTrue*9)):(Math.random()*1e9)|0;
+  const sim=C.simulate(Object.assign({},sc,{Lh,Lf,nPerBlock:+$('nTrials').value,design:$('design').value,driftMsPerTrial:$('demoDrift').checked?0.5:0,seed}));
+  stopTimers(); State.running=null; State.trials=sim.trials; State.seq=[]; State.sourceLabel='sim:'+sc.label; State.truth=sim.truth;
+  updateStatus(); reanalyze(); }
 
-/* =========================================================================
-   ANALYSIS
-   ========================================================================= */
-function bootstrapCI(hand,foot,dL,iters){
-  const vs=[],procs=[];
-  const rs=a=>{ const o=[]; for(let i=0;i<a.length;i++)o.push(a[(RNG()*a.length)|0]); return o; };
-  for(let k=0;k<iters;k++){ const mh=median(rs(hand)),mf=median(rs(foot)),dt=(mf-mh)/1000;
-    if(dt>1e-4){ vs.push(dL/dt); procs.push(mh-(dL? (median(hand))*0:0)); } }
-  vs.sort((a,b)=>a-b);
-  return vs.length?{lo:vs[Math.floor(vs.length*0.025)],hi:vs[Math.floor(vs.length*0.975)],n:vs.length}:{lo:null,hi:null,n:0};
-}
-function analyze(){
-  const allH=State.trials.hand, allF=State.trials.foot;
-  const hand=allH.filter(t=>validRT(t.rt)).map(t=>t.rt), foot=allF.filter(t=>validRT(t.rt)).map(t=>t.rt);
-  const Lh=(+$('Lhand').value||75)/100, Lf=(+$('Lfoot').value||136)/100, dL=Lf-Lh;
-  const mh=median(hand), mf=median(foot), dRT=mf-mh;
-  const ncv = dRT>0 ? dL/(dRT/1000) : null;
-  const proc = ncv!=null ? mh - Lh/ncv*1000 : mh;     // intercept = non-conduction time
-  RNG = $('demoSeed').checked && State.sourceLabel.startsWith('sim') ? mulberry32(99) : Math.random;
-  const ci = (hand.length>=3&&foot.length>=3) ? bootstrapCI(hand,foot,dL,2000) : {lo:null,hi:null,n:0};
-  const anticips = allH.filter(t=>t.anticip).length + allF.filter(t=>t.anticip).length;
-  const nValid = hand.length+foot.length;
-  const valid = hand.length>=5 && foot.length>=5 && dRT>0 && ncv!=null && ncv<200;
-  const q=score({hand,foot,dRT,ncv,ci,anticips,nValid,valid});
-  return {hand,foot,Lh,Lf,dL,mh,mf,dRT,ncv,ci,proc,anticips,nValid,valid,quality:q,
-    iqrH:[quantile(hand,.25),quantile(hand,.75)],iqrF:[quantile(foot,.25),quantile(foot,.75)]};
-}
-const RANK={Good:0,Fair:1,Poor:2},worse=(a,b)=>RANK[b]>RANK[a]?b:a;
-function score(m){ if(!m.valid)return{level:'Poor',reasons:['not enough valid trials, or foot was not slower than hand (need a clear difference)']};
-  let lvl='Good'; const reasons=[];
-  if(m.hand.length<8||m.foot.length<8){ reasons.push('few trials — run more for a tighter estimate'); lvl=worse(lvl,'Fair'); }
-  const ciW = (m.ci.hi!=null&&m.ci.lo!=null)?(m.ci.hi-m.ci.lo):Infinity;
-  if(m.ncv&&ciW>m.ncv*1.5){ reasons.push('wide confidence interval — the hand/foot gap is small vs the trial-to-trial noise'); lvl=worse(lvl,'Fair'); }
-  if(m.dRT<8){ reasons.push('foot barely slower than hand — estimate is unstable'); lvl=worse(lvl,'Fair'); }
-  if(m.anticips>Math.max(2,(m.nValid)*0.25)){ reasons.push('many anticipations — wait for the green signal'); lvl=worse(lvl,'Fair'); }
-  return {level:lvl,reasons}; }
-
-/* =========================================================================
-   RENDER
-   ========================================================================= */
-function ncvClass(ncv,valid){ if(!valid||ncv==null)return{cls:'v-none',txt:'indeterminate'};
-  if(ncv>=40)return{cls:'v-good',txt:'fast (low confound)'}; if(ncv>=18)return{cls:'v-warn',txt:'typical apparent range'}; return{cls:'v-bad',txt:'slow apparent speed'}; }
+/* ---------- analysis + render ---------- */
+function reanalyze(){ const nh=State.trials.hand.filter(t=>C.validRT(t.rt)).length, nf=State.trials.foot.filter(t=>C.validRT(t.rt)).length;
+  if(nh<3||nf<3) return; const {Lh,Lf}=paths();
+  State.results=C.analyze(State.trials,{Lh,Lf,biomechAssumed:0,seed:State.sourceLabel.startsWith('sim')&&$('demoSeed').checked?99:(Math.random()*1e9)|0});
+  renderResult(State.results); }
+$('bAssumed').oninput=function(){ $('bV').textContent=this.value+' ms'; if(State.results){ const r=State.results,b=+this.value;
+  $('vImplied').textContent=speedText(C.velocity(r.dL,r.delta,b)); State.bShow=b; drawSens(r); } };
+const speedText=v=>!isFinite(v)?'no finite value (delay ≤ assumption)':v>500?'> 500 m/s':v.toFixed(0)+' m/s';
+function vClass(r){ if(!r.valid) return {cls:'v-none',txt:'indeterminate'}; if(r.deltaCI[0]<=0) return {cls:'v-warn',txt:'gap not resolved'};
+  return {cls:'v-good',txt:'foot reliably slower'}; }
 const CONFCLS={Good:'v-good',Fair:'v-warn',Poor:'v-bad'};
 function renderResult(r){ $('emptyResult').classList.add('hidden'); $('resultBody').classList.remove('hidden');
-  const poor=r.quality.level==='Poor'||!r.valid, v=ncvClass(r.ncv,r.valid);
-  $('ncvVal').textContent=r.valid?r.ncv.toFixed(1):'—';
-  $('ncvCi').textContent=r.valid&&r.ci.lo!=null?`apparent speed · 95% CI ${r.ci.lo.toFixed(0)}–${r.ci.hi.toFixed(0)} m/s`:'apparent conduction speed';
-  const vd=$('verdict'); vd.className='verdict '+v.cls; vd.textContent=v.txt;
-  const cb=$('confBadge'); cb.className='conf '+CONFCLS[r.quality.level]; cb.textContent='confidence: '+r.quality.level;
-  $('mRtH').textContent=r.hand.length?Math.round(r.mh)+' ms':'—';
-  $('mRtF').textContent=r.foot.length?Math.round(r.mf)+' ms':'—';
-  $('mDrt').textContent=isFinite(r.dRT)?(r.dRT>0?'+':'')+Math.round(r.dRT)+' ms':'—';
-  $('mProc').textContent=r.valid?Math.round(r.proc)+' ms':'—';
-  $('mN').textContent=r.nValid; $('mAnt').textContent=r.anticips;
-  drawDist(r); drawLine(r);
+  const ok=r.valid&&isFinite(r.delta);
+  $('dVal').textContent=ok?(r.delta>0?'+':'')+r.delta.toFixed(0):'—';
+  $('dCi').textContent=ok?`foot − hand delay (Hodges–Lehmann) · 95% CI ${r.deltaCI[0].toFixed(0)} to ${r.deltaCI[1].toFixed(0)} ms`:'foot − hand delay';
+  const v=vClass(r); $('verdict').className='verdict '+v.cls; $('verdict').textContent=v.txt;
+  $('confBadge').className='conf '+CONFCLS[r.quality.level]; $('confBadge').textContent='confidence: '+r.quality.level;
+  $('mRtH').textContent=r.nHand?Math.round(r.mh)+' ms':'—'; $('mRtF').textContent=r.nFoot?Math.round(r.mf)+' ms':'—';
+  $('mV').textContent=ok?(r.ncvUnbounded?'≥ '+r.ncvCI[0].toFixed(0)+' m/s':r.ncv.toFixed(1)+' m/s'):'—';
+  $('mNon').textContent=ok?Math.round(r.nonConduction)+' ms':'—';
+  $('mN').textContent=r.nHand+' + '+r.nFoot; $('mAnt').textContent=r.anticipations+' / '+r.lapses;
+  $('vImplied').textContent=ok?speedText(C.velocity(r.dL,r.delta,+$('bAssumed').value)):'—';
+  $('planChip').textContent=r.spread?('±10 ms needs ≈ '+r.nFor10ms+' per condition'):'aim for 30 or more';
+  drawDist(r); drawSens(r);
   const interp=$('interp');
-  if(poor){ interp.className='interp bad';
-    interp.innerHTML='⚠ <b>Low-confidence / indeterminate.</b> '+reasonsHTML(r.quality.reasons)+
-      '<div style="margin-top:6px">Fixes: run more trials per block, avoid anticipating (only tap on green), and make sure you use a quick finger tap vs a quick toe tap on the same key.</div>';
-  }else{
-    const procPct=Math.round(r.proc/r.mf*100);
-    interp.className='interp'+(r.quality.level==='Fair'?' warn':'');
-    interp.innerHTML=`Your toe responded <b>${Math.round(r.dRT)} ms</b> slower than your finger over <b>${Math.round(r.dL*100)} cm</b> of extra nerve path, `+
-      `giving an apparent conduction speed of <b>${r.ncv.toFixed(1)} m/s</b>${r.ci.lo!=null?` (95% CI ${r.ci.lo.toFixed(0)}–${r.ci.hi.toFixed(0)})`:''}. `+
-      `<div style="margin-top:6px"><b>The big insight:</b> of your ~${Math.round(r.mf)} ms reaction time, only ~${Math.round(r.dL/r.ncv*1000+r.Lh/r.ncv*1000)} ms is nerve travel — the other <b>~${procPct}%</b> is sensory + brain processing + muscle activation.</div>`+
-      `<div style="margin-top:6px">True peripheral nerves conduct at ≈ <b>50 m/s</b>. If your number is lower, that's mostly the <b>biomechanical confound</b> (the foot is intrinsically slower to move) — exactly why a clinical nerve study stimulates the nerve directly instead of timing a reaction.${r.quality.reasons.length?' Notes:'+reasonsHTML(r.quality.reasons):''}</div>`+
-      `<div style="margin-top:6px"><i>Educational estimate only — not a nerve conduction study.</i></div>`;
-  }
-}
+  if(!ok){ interp.className='interp bad'; interp.innerHTML='⚠ <b>Indeterminate.</b>'+reasonsHTML(r.quality.reasons)+
+      '<div style="margin-top:6px">Run more trials, respond only on green, and use a quick finger tap and a quick toe tap on the same key.</div>'; return; }
+  interp.className='interp'+(r.quality.level==='Good'?'':' warn');
+  const vtxt=r.ncvUnbounded?`at least ${r.ncvCI[0].toFixed(0)} m/s (no upper bound: the data can't rule out a zero delay)`:`${r.ncv.toFixed(1)} m/s (95% CI ${r.ncvCI[0].toFixed(0)}–${r.ncvCI[1].toFixed(0)})`;
+  interp.innerHTML=`Your toe responded <b>${r.delta.toFixed(0)} ms</b> later than your finger (95% CI ${r.deltaCI[0].toFixed(0)} to ${r.deltaCI[1].toFixed(0)} ms) `+
+    `over about <b>${Math.round(r.dL*100)} cm</b> of extra path. Treating all of that delay as conduction gives an apparent speed of <b>${vtxt}</b>.`+
+    `<div style="margin-top:6px"><b>What the delay is made of:</b> at a textbook 50 m/s, conduction over ${Math.round(r.dL*100)} cm takes only <b>${r.conductionAtRef.toFixed(0)} ms</b>. `+
+    `The remaining <b>${r.nonConduction.toFixed(0)} ms</b> (95% CI ${r.nonConductionCI[0].toFixed(0)} to ${r.nonConductionCI[1].toFixed(0)}) is the foot being slower to move. `+
+    `Of your ${Math.round(r.mh)} ms hand reaction, conduction to the hand is only ~${r.handConductionAtRef.toFixed(0)} ms; the rest is the eye, the brain and the muscle.</div>`+
+    `<div style="margin-top:6px">Move the slider to assume a foot movement delay and watch the implied speed change. That sensitivity is why a clinical nerve conduction study stimulates the nerve directly at two points.</div>`+
+    (r.quality.reasons.length?'<div style="margin-top:6px">Notes:'+reasonsHTML(r.quality.reasons)+'</div>':'')+
+    (State.truth?`<div style="margin-top:6px"><i>Simulation truth: Δ = ${State.truth.dRT.toFixed(1)} ms (conduction ${State.truth.conductionMs.toFixed(1)} + foot delay ${State.truth.biomech}), true speed ${State.truth.vTrue} m/s, apparent ${State.truth.vApparent.toFixed(1)} m/s.</i></div>`:'')+
+    `<div style="margin-top:6px"><i>Educational estimate only; not a nerve conduction study.</i></div>`; }
 function reasonsHTML(rs){ return '<ul>'+rs.map(x=>'<li>'+x+'</li>').join('')+'</ul>'; }
-
+function jitter(ms,i){ const s=Math.sin(ms*12.9898+i*78.233)*43758.5453; return s-Math.floor(s); }
 function drawDist(r){ const cv=$('chart'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,pad={l:64,r:16,t:14,b:26};
-  ctx.clearRect(0,0,W,H); const x0=pad.l,x1=W-pad.r; const xmax=800,xmin=100;
-  const X=ms=>x0+(clamp(ms,xmin,xmax)-xmin)/(xmax-xmin)*(x1-x0);
-  // axis
-  ctx.fillStyle='#8b8ea3'; ctx.font='11px -apple-system,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
+  ctx.clearRect(0,0,W,H); const x0=pad.l,x1=W-pad.r,xmin=100,xmax=800, X=ms=>x0+(clamp(ms,xmin,xmax)-xmin)/(xmax-xmin)*(x1-x0);
+  ctx.font='11px -apple-system,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
   for(let ms=100;ms<=800;ms+=100){ const x=X(ms); ctx.strokeStyle='#f0f1f8'; ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,H-pad.b); ctx.stroke(); ctx.fillStyle='#8b8ea3'; ctx.fillText(ms+'',x,H-pad.b+5); }
-  ctx.fillText('reaction time (ms)',(x0+x1)/2,H-12);
-  const rows=[{y:H*0.36,data:r.hand,m:r.mh,c:'#3f4cd0',lab:'HAND'},{y:H*0.66,data:r.foot,m:r.mf,c:'#f0a020',lab:'FOOT'}];
-  ctx.textAlign='right'; ctx.textBaseline='middle';
-  for(const row of rows){ ctx.fillStyle=row.c; ctx.font='bold 12px -apple-system,sans-serif'; ctx.fillText(row.lab,x0-10,row.y);
-    ctx.strokeStyle='#e4e5f0'; ctx.beginPath(); ctx.moveTo(x0,row.y); ctx.lineTo(x1,row.y); ctx.stroke();
-    ctx.fillStyle=row.c+'cc';
-    for(const ms of row.data){ const x=X(ms),jy=row.y+(RNGfixed(ms)-0.5)*26; ctx.beginPath(); ctx.arc(x,jy,3,0,7); ctx.fill(); }
+  const rows=[{y:H*0.33,data:r.hand,m:r.mh,c:'#3f4cd0',lab:'HAND'},{y:H*0.66,data:r.foot,m:r.mf,c:'#f0a020',lab:'FOOT'}];
+  for(const row of rows){ ctx.textAlign='right'; ctx.textBaseline='middle'; ctx.fillStyle=row.c; ctx.font='bold 12px -apple-system,sans-serif'; ctx.fillText(row.lab,x0-10,row.y);
+    ctx.strokeStyle='#e4e5f0'; ctx.beginPath(); ctx.moveTo(x0,row.y); ctx.lineTo(x1,row.y); ctx.stroke(); ctx.fillStyle=row.c+'bb';
+    row.data.forEach((ms,i)=>{ ctx.beginPath(); ctx.arc(X(ms),row.y+(jitter(ms,i)-0.5)*26,3,0,7); ctx.fill(); });
     if(row.data.length){ const xm=X(row.m); ctx.strokeStyle=row.c; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(xm,row.y-18); ctx.lineTo(xm,row.y+18); ctx.stroke(); ctx.lineWidth=1;
-      ctx.fillStyle=row.c; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.font='bold 11px sans-serif'; ctx.fillText(Math.round(row.m)+'ms',xm,row.y-20); ctx.textAlign='right'; ctx.textBaseline='middle'; } }
-}
-function RNGfixed(ms){ const s=Math.sin(ms*12.9898)*43758.5453; return s-Math.floor(s); } // deterministic jitter
-function drawLine(r){ const cv=$('line'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,pad={l:54,r:16,t:16,b:30};
-  ctx.clearRect(0,0,W,H); const x0=pad.l,x1=W-pad.r,y0=H-pad.b,y1=pad.t;
-  const xmin=0,xmax=Math.max(r.Lf*100*1.25,160), ymax=Math.max(r.mf*1.2,300),ymin=0;
-  const X=cm=>x0+(cm-xmin)/(xmax-xmin)*(x1-x0), Y=ms=>y0-(ms-ymin)/(ymax-ymin)*(y0-y1);
-  ctx.strokeStyle='#e4e5f0'; ctx.beginPath(); ctx.moveTo(x0,y1); ctx.lineTo(x0,y0); ctx.lineTo(x1,y0); ctx.stroke();
-  ctx.fillStyle='#8b8ea3'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top';
-  for(let cm=0;cm<=xmax;cm+=40){ const x=X(cm); ctx.fillText(cm+'cm',x,y0+5); }
+      ctx.fillStyle=row.c; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.font='bold 11px sans-serif'; ctx.fillText(Math.round(row.m)+' ms',xm,row.y-20); } } }
+function drawSens(r){ const cv=$('sens'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,pad={l:54,r:16,t:14,b:30};
+  ctx.clearRect(0,0,W,H); if(!r.valid) return; const x0=pad.l,x1=W-pad.r,y0=H-pad.b,y1=pad.t, bMax=50, vMax=150;
+  const X=b=>x0+b/bMax*(x1-x0), Y=v=>y0-clamp(v,0,vMax)/vMax*(y0-y1);
+  ctx.fillStyle='#eef0f6'; ctx.fillRect(x0,Y(60),x1-x0,Y(45)-Y(60));
+  ctx.font='11px sans-serif'; ctx.fillStyle='#8b8ea3'; ctx.textAlign='center'; ctx.textBaseline='top';
+  for(let b=0;b<=bMax;b+=10) ctx.fillText(b+' ms',X(b),y0+5);
   ctx.textAlign='right'; ctx.textBaseline='middle';
-  for(let ms=0;ms<=ymax;ms+=100){ const y=Y(ms); ctx.strokeStyle='#f0f1f8'; ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x1,y); ctx.stroke(); ctx.fillStyle='#8b8ea3'; ctx.fillText(ms+'',x0-5,y); }
-  // regression line through the two points (slope = 1/v)
-  if(r.valid){ const xa=X(0),ya=Y(r.proc),xb=X(r.Lf*100),yb=Y(r.mf);
-    // extend line
-    ctx.strokeStyle='#6b78f0'; ctx.lineWidth=2; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(xa,ya); ctx.lineTo(X(xmax),Y(r.proc+ (xmax/100)/r.ncv*1000)); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;
-    ctx.fillStyle='#6b78f0'; ctx.font='11px sans-serif'; ctx.textAlign='left'; ctx.fillText('slope = 1/'+r.ncv.toFixed(0)+' m/s',X(xmax*0.5),Y(r.proc+ (xmax*0.5/100)/r.ncv*1000)-8);
-    ctx.fillStyle='#3038b0'; ctx.beginPath(); ctx.arc(xa,ya,3.5,0,7); ctx.fill(); ctx.fillText('processing '+Math.round(r.proc)+'ms',xa+6,ya-8);
-  }
-  // the two data points
-  const pt=(cm,ms,c,lab)=>{ const x=X(cm),y=Y(ms); ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); ctx.fillStyle=c; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText(lab,x,y-12); };
-  if(r.hand.length) pt(r.Lh*100,r.mh,'#3f4cd0','hand');
-  if(r.foot.length) pt(r.Lf*100,r.mf,'#f0a020','foot');
-}
+  for(let v=0;v<=vMax;v+=25){ ctx.strokeStyle='#f0f1f8'; ctx.beginPath(); ctx.moveTo(x0,Y(v)); ctx.lineTo(x1,Y(v)); ctx.stroke(); ctx.fillText(v,x0-5,Y(v)); }
+  const band=(d)=>{ const pts=[]; for(let b=0;b<=bMax;b+=0.5){ const v=C.velocity(r.dL,d,b); pts.push([b,isFinite(v)?v:vMax*2]); } return pts; };
+  const lo=band(r.deltaCI[1]), hi=band(r.deltaCI[0]), mid=band(r.delta);
+  ctx.fillStyle='rgba(63,76,208,.12)'; ctx.beginPath(); lo.forEach(([b,v],i)=>i?ctx.lineTo(X(b),Y(v)):ctx.moveTo(X(b),Y(v)));
+  for(let i=hi.length-1;i>=0;i--) ctx.lineTo(X(hi[i][0]),Y(hi[i][1])); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#3f4cd0'; ctx.lineWidth=2; ctx.beginPath(); mid.forEach(([b,v],i)=>i?ctx.lineTo(X(b),Y(v)):ctx.moveTo(X(b),Y(v))); ctx.stroke(); ctx.lineWidth=1;
+  const bs=+$('bAssumed').value, vs=C.velocity(r.dL,r.delta,bs); if(isFinite(vs)){ ctx.fillStyle='#f0a020'; ctx.beginPath(); ctx.arc(X(bs),Y(vs),5,0,7); ctx.fill(); }
+  ctx.save(); ctx.translate(14,(y0+y1)/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillStyle='#8b8ea3'; ctx.fillText('implied speed (m/s)',0,0); ctx.restore();
+  ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText('assumed foot movement delay',(x0+x1)/2,y0+17); }
 
-/* =========================================================================
-   SESSION + EXPORT
-   ========================================================================= */
-$('btnSave').onclick=()=>{ const r=State.results; if(!r||!r.valid){toast('Only valid measurements can be saved.');return;}
-  State.session.push({src:State.sourceLabel,ncv:r.ncv,dRT:r.dRT,proc:r.proc,conf:r.quality.level}); renderSession(); toast('Measurement saved.'); };
+/* ---------- session + export ---------- */
+$('btnSave').onclick=()=>{ const r=State.results; if(!r||!r.valid){ toast('Only valid measurements can be saved.'); return; }
+  State.session.push({src:State.sourceLabel,d:r.delta,ci:r.deltaCI,v:r.ncv,unb:r.ncvUnbounded,conf:r.quality.level}); renderSession(); toast('Measurement saved.'); };
 $('btnClearSess').onclick=()=>{ State.session=[]; renderSession(); };
-function renderSession(){ const box=$('sessionBox'),tb=$('sessBody'); if(!State.session.length){ box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-  tb.innerHTML=State.session.map((m,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(m.src)}</td>
-    <td class="num">${m.ncv.toFixed(1)}</td><td class="num">${Math.round(m.dRT)}</td><td class="num">${Math.round(m.proc)}</td><td>${m.conf}</td>
-    <td><button class="btn sm" data-del="${i}" style="padding:2px 7px">✕</button></td></tr>`).join('');
+function renderSession(){ const box=$('sessionBox'),tb=$('sessBody'); if(!State.session.length){ box.classList.add('hidden'); return; } box.classList.remove('hidden');
+  tb.innerHTML=State.session.map((m,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(m.src)}</td><td class="num">${m.d.toFixed(0)}</td><td class="num">${m.ci[0].toFixed(0)}–${m.ci[1].toFixed(0)}</td>
+    <td class="num">${m.unb?'unbounded':m.v.toFixed(1)}</td><td>${m.conf}</td><td><button class="btn sm" data-del="${i}" style="padding:2px 7px">✕</button></td></tr>`).join('');
   tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ State.session.splice(+b.dataset.del,1); renderSession(); });
-  const vs=State.session.map(m=>m.ncv),mu=mean(vs),sd=std(vs);
-  $('sessSum').innerHTML=`Mean apparent NCV <b>${mu.toFixed(1)} m/s</b> ± ${sd.toFixed(1)} (SD), n=${vs.length}.`;
-}
+  const ds=State.session.map(m=>m.d); $('sessSum').innerHTML=`Mean foot−hand delay <b>${C.mean(ds).toFixed(1)} ms</b>`+(ds.length>1?` ± ${C.sd(ds).toFixed(1)} (SD)`:'')+`, n=${ds.length}.`; }
 function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-$('btnCsv').onclick=()=>{ const r=State.results; if(!r)return; let csv='condition,trial,rt_ms,valid\n';
-  State.trials.hand.forEach((t,i)=>{ csv+=`hand,${i+1},${isFinite(t.rt)?t.rt.toFixed(1):''},${validRT(t.rt)?1:0}\n`; });
-  State.trials.foot.forEach((t,i)=>{ csv+=`foot,${i+1},${isFinite(t.rt)?t.rt.toFixed(1):''},${validRT(t.rt)?1:0}\n`; });
+$('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early\n';
+  for(const c of ['hand','foot']) State.trials[c].forEach(t=>{ csv+=`${c},${t.seq??''},${isFinite(t.rt)?t.rt.toFixed(1):''},${C.validRT(t.rt)?1:0},${t.anticip?1:0}\n`; });
   download('nervespeed_trials.csv',csv,'text/csv'); };
-$('btnJson').onclick=()=>{ const r=State.results; if(!r)return;
-  download('nervespeed_report.json',JSON.stringify({ tool:'NerveSpeed v1',generated:new Date().toISOString(),source:State.sourceLabel,
-    path_hand_cm:+(r.Lh*100).toFixed(0),path_foot_cm:+(r.Lf*100).toFixed(0),delta_path_cm:+(r.dL*100).toFixed(0),
-    median_rt_hand_ms:r.hand.length?+r.mh.toFixed(1):null,median_rt_foot_ms:r.foot.length?+r.mf.toFixed(1):null,delta_rt_ms:+r.dRT.toFixed(1),
-    apparent_ncv_m_s:r.valid?+r.ncv.toFixed(2):null,ncv_ci95:r.ci.lo!=null?[+r.ci.lo.toFixed(1),+r.ci.hi.toFixed(1)]:null,
-    processing_time_ms:r.valid?+r.proc.toFixed(0):null,valid_trials:r.nValid,anticipations:r.anticips,
-    confidence:r.quality.level,quality_notes:r.quality.reasons,
-    disclaimer:'Educational estimate from reaction time. Not a nerve conduction study. Not a medical device.'
-  },null,2),'application/json'); };
-$('btnPng').onclick=()=>{ const a=document.createElement('a'); a.download='nervespeed_chart.png'; a.href=$('chart').toDataURL('image/png'); a.click(); };
+$('btnJson').onclick=()=>{ const r=State.results; if(!r) return;
+  download('nervespeed_report.json',JSON.stringify({ tool:'NerveSpeed v'+C.VERSION, generated:new Date().toISOString(), source:State.sourceLabel, design:$('design').value,
+    path_hand_cm:+(r.Lh*100).toFixed(0), path_foot_cm:+(r.Lf*100).toFixed(0), median_rt_hand_ms:+r.mh.toFixed(1), median_rt_foot_ms:+r.mf.toFixed(1),
+    delta_hodges_lehmann_ms:r.valid?+r.delta.toFixed(1):null, delta_ci95_ms:r.deltaCI?r.deltaCI.map(v=>+v.toFixed(1)):null, delta_difference_of_medians_ms:+r.dMedian.toFixed(1),
+    p_foot_not_slower:r.pFootNotSlower, apparent_speed_m_s:r.valid&&isFinite(r.ncv)?+r.ncv.toFixed(2):null,
+    apparent_speed_ci95_m_s:r.ncvCI?r.ncvCI.map(v=>isFinite(v)?+v.toFixed(1):null):null, assumed_foot_delay_ms:+$('bAssumed').value,
+    conduction_at_50_m_s_ms:r.conductionAtRef!=null?+r.conductionAtRef.toFixed(1):null, beyond_conduction_ms:r.nonConduction!=null?+r.nonConduction.toFixed(1):null,
+    trials_valid:{hand:r.nHand,foot:r.nFoot}, early:r.anticipations, lapses:r.lapses, drift_spearman:r.driftRho, trials_per_condition_for_10ms:r.nFor10ms,
+    confidence:r.quality.level, quality_notes:r.quality.reasons, simulation_truth:State.truth&&State.sourceLabel.startsWith('sim')?State.truth:undefined,
+    disclaimer:'Educational estimate from reaction time. Not a nerve conduction study. Not a medical device.' },null,2),'application/json'); };
+$('btnPng').onclick=()=>{ const a=document.createElement('a'); a.download='nervespeed_chart.png'; a.href=$('sens').toDataURL('image/png'); a.click(); };
 function download(name,text,mime){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
-
-function resetAll(){ stopTimers(); State.trials={hand:[],foot:[]}; State.running=null; State.idx=0; State.stimOn=false; State.results=null;
-  $('btnHand').disabled=$('btnFoot').disabled=false; stim.className='stim ready'; stim.innerHTML='Press “Start hand block”<small id="stimSub">finger on Space / click</small>';
+function resetAll(){ freshSession(); State.results=null; State.truth=null; $('btnNext').disabled=false; stim.className='stim ready';
+  stim.innerHTML='Press “Start next block”<small id="stimSub">first block: hand</small>';
   $('resultBody').classList.add('hidden'); $('emptyResult').classList.remove('hidden'); updateStatus(); $('sLast').textContent='last: —'; }
-let toastTimer=null;
-function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2600); }
+let toastTimer=null; function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2600); }
+freshSession(); updateStatus();
 </script>
 </body>
 </html>

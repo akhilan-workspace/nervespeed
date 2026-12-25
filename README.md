@@ -1,159 +1,145 @@
-# NerveSpeed — Estimate Your Nerve Conduction Velocity from Reaction Time
+# NerveSpeed — foot-minus-hand reaction delay and apparent nerve conduction speed
 
-> An educational neuroscience toy: react to a flash with a **finger** vs a **toe**, and the extra
-> delay over the extra nerve length estimates how fast your nerves conduct.
+> An educational physiology tool: react to a flash with a **finger** and with a **big toe**; the extra
+> delay over the extra path length gives an *apparent* conduction speed, and the tool shows exactly
+> how much of that delay real nerve conduction can explain.
 > **Not a medical device. Not a nerve conduction study.**
 
-NerveSpeed is the fourth in a small "measure your own body" family with **CapScope** (capillary
-refill), **PupilTrace** (pupil light reflex), and **DDKScope** (speech rate). Same shape — measure
-→ statistics → a meaningful number → confidence → insight — but a new kind of signal: **reaction-time
-trials and bootstrap statistics**, and a new system: the **peripheral nerves**.
+Part of a small set of tools that turn subjective bedside tests into measured numbers, with
+[PupilTrace](https://github.com/akhilan-workspace/pupiltrace) and
+[DDKScope](https://github.com/akhilan-workspace/ddkscope).
+
+**v2 (December 2026)** is a rewrite after a hard self-review: see [CRITIQUE.md](CRITIQUE.md) for every
+weakness found in v1.0 and how it was answered, and [validation/RESULTS.md](validation/RESULTS.md) for
+the Monte Carlo evidence. Headline changes:
+
+- The result is now the **foot − hand delay with a valid 95% interval** (Hodges–Lehmann shift,
+  bootstrap); the apparent speed is derived from it, and reported as "at least X m/s" when the
+  interval can't rule out a zero delay.
+- An **assumption slider** shows the implied conduction speed for any assumed foot movement delay,
+  and the result splits the delay into what 50 m/s conduction explains versus the rest.
+- **ABBA block order** (hand, foot, foot, hand) cancels fatigue drift, which biased v1's blocked
+  design by ~20 ms in simulation.
+- Fixed a v1.0 bug that **hung the live test when starting the second block**; v1.0 could only
+  produce results from its simulator.
+- All statistics moved into `core.js`, shared by the app and a reproducible validation script.
 
 ---
 
-## 1. The idea (and why it's a great "knowledge about the body" project)
+## 1. The idea, and its honest catch
 
-When you react to a stimulus, the signal takes a round trip: eye → brain → spinal cord →
-**peripheral motor nerve** → muscle. The trip to your **foot** is longer than the trip to your
-**hand** — by roughly a metre of nerve. So if you respond to the *same* flash with a finger tap
-versus a toe tap, the foot is measurably slower, and:
+The command to tap your toe travels further (cortex → spinal cord → leg) than the command to tap
+your finger. If you react to the same flash with each, the toe is later, and
 
 ```
-            Δ(reaction time, foot − hand)
-velocity ≈ ───────────────────────────────
-            Δ(nerve path length, foot − hand)
+apparent speed = Δpath / Δdelay      (Δpath ≈ 0.61 m for a 170 cm adult)
 ```
 
-Real peripheral nerves conduct at ≈ **50 m/s** (about 180 km/h). Two things make this project
-genuinely insightful:
+Healthy motor nerves conduct at about **50 m/s**, so 0.61 m costs only **~12 ms**. Measured
+foot − hand delays are usually several times that, because the foot is also slower to *move*
+(heavier limb, different muscles). Treating the whole delay as conduction therefore gives a speed
+far below 50 m/s. That gap is the lesson, and it is exactly why a clinical nerve conduction study
+stimulates the nerve electrically at two points and records the muscle.
 
-1. **Most of your reaction time is *not* nerve travel.** Of a ~250 ms reaction, only ~10–40 ms is
-   the peripheral conduction; the rest is phototransduction, brain processing, decision, and muscle
-   activation. NerveSpeed shows you that split directly (the line's **intercept** is the
-   non-conduction time).
-2. **The honest confound is the lesson.** The foot is also slower for **biomechanical** reasons
-   (more limb inertia, different muscles), so the simple method *underestimates* true nerve speed.
-   That's exactly why a clinical nerve conduction study **stimulates the nerve directly at two
-   points** and records the muscle — removing the brain and biomechanics. Understanding *why this
-   toy is an underestimate* teaches you what a real NCV test actually does.
+v1.0 presented "the biomechanical confound pulls 50 m/s down to 13 m/s" as a result. In fact the
+simulator *assumed* a 28 ms foot movement delay, so 13 m/s was an input in disguise. v2 makes the
+assumption explicit instead of hiding it.
 
-This is a classic, beautiful DIY physiology experiment that almost nobody has built as a clean,
-self-contained tool.
-
----
-
-## 2. How it works
+## 2. Method
 
 ```
-many reaction-time trials  (HAND block: finger ;  FOOT block: toe)
-        │   reject anticipations (<100 ms) and lapses (>800 ms)
+trials (ABBA: hand, foot, foot, hand)       go-signal timestamp: requestAnimationFrame
+        │                                    response timestamp: the event's own timeStamp
+        │  discard responses before green, < 100 ms (anticipation) or > 800 ms (lapse)
         ▼
-median RT per condition  →  ΔRT = median(foot) − median(hand)
-        │
-velocity = Δpath / ΔRT          (Δpath estimated from your height, editable)
-intercept = non-conduction (brain + movement) time
+Δ = Hodges–Lehmann shift (median of all foot−hand pairwise differences)
+95% CI = percentile bootstrap of Δ (2,000 resamples of each condition)
         ▼
-bootstrap 95% CI  +  confidence (trial count, CI width, ΔRT vs noise)
+apparent speed = Δpath / Δ          CI = inverted Δ interval (upper bound = ∞ if Δ's CI reaches 0)
+beyond conduction = Δ − Δpath / 50 m/s
+implied speed(b) = Δpath / (Δ − b)  for an assumed foot movement delay b (slider)
+        ▼
+confidence: trial counts, interval width, early responses, drift (Spearman of RT vs order)
+trial planning: trials per condition for a ±10 ms interval, from the observed spread
 ```
 
-- **Stimulus timing** is taken at the actual paint (via `requestAnimationFrame` + `performance.now()`),
-  and responses come from `keydown` (Space) or a tap on the box.
-- **Robust statistics:** medians (not means) resist the occasional slow lapse; a **bootstrap**
-  (2000 resamples) gives the confidence interval on velocity — important because the hand/foot gap
-  is small relative to trial-to-trial noise.
-- **Path length** defaults from your height (hand ≈ 0.44·H, foot ≈ 0.80·H) and is fully editable.
+- **Path lengths** default to 0.44 × height (hand) and 0.80 × height (foot) and are editable. They
+  stand for the whole cortex-to-effector path; the central (spinal cord) and peripheral segments
+  conduct at different speeds, so "apparent speed" is an average over both.
+- **Why Hodges–Lehmann?** Reaction times are right-skewed. In simulation the HL shift had ~18% lower
+  error than the difference of medians at the same trial count (RESULTS.md).
+- **Timing.** The go time is the `requestAnimationFrame` timestamp just before the green frame is
+  painted; the response time is the key or pointer event's `timeStamp` (same clock). Display and
+  keyboard latency add a near-constant offset that cancels in foot − hand.
+
+## 3. Validation (summary)
+
+`node validation/run.js` simulates sessions from an ex-Gaussian reaction-time model with keyboard
+polling, anticipations, lapses and optional fatigue drift, and analyses each with both the v1.0
+statistics (`validation/legacy_v1.js`, copied from tag `v1.0`) and v2's. 300 sessions per row:
+
+| Case (40 trials per condition) | True Δ | v1 Δ RMSE | v2 Δ RMSE | v2 Δ CI coverage |
+|---|---|---|---|---|
+| Typical (ABBA) | 40.2 ms | 10.6 ms | 8.7 ms | 95% |
+| Slowed conduction, 28 m/s (ABBA) | 51.8 ms | 11.5 ms | 9.4 ms | 95% |
+| No foot movement delay (ABBA) | 12.2 ms | 2.9 ms | 2.4 ms | 95% |
+| Typical + fatigue drift, **blocked** order | 40.2 ms | bias +20 ms | bias +20 ms | 39% |
+| Typical + fatigue drift, **ABBA** order | 40.2 ms | bias −2 ms | bias −1 ms | 95% |
+
+With only 12 trials per condition, 30% of sessions can't exclude a zero delay; v2 says so instead of
+printing a finite speed. Full table and the "nerve travel" check: [validation/RESULTS.md](validation/RESULTS.md).
+The app itself was driven end to end in headless Chrome (a full ABBA live session and every simulator button).
+
+## 4. Running it
+
+Pure client-side HTML/JS, no build and no dependencies. Open `index.html` (works from `file://`), or
+serve it: `python3 -m http.server 4181`. To rerun the validation: `node validation/run.js --check`
+(Node 18+, about 3 minutes).
+
+1. Enter your height (or measured path lengths) and choose trials per condition (30+ recommended).
+2. Press **Start next block** and follow the sequence. Respond only when the box turns green: Space
+   with a finger, then Space with your big toe (keyboard on the floor) or tap the box with your foot.
+3. Read the delay and its interval, then move the assumption slider.
+
+Export the trials CSV (with trial order), a full JSON report, or the chart.
+
+## 5. Using it as a student research project
+
+- **H1:** Δ scales with limb length across people (taller → larger Δ). Regress Δ on measured path
+  difference across volunteers; the slope is a group-level conduction estimate that a constant
+  movement delay doesn't bias.
+- **H2:** cooling the leg (safely, briefly) increases Δ, since conduction slows ~1.5–2 m/s per °C.
+- **H3:** auditory go-signals shorten both reaction times but leave Δ unchanged.
+- Report Δ with its interval, the trial count, the block order and the drift diagnostic.
+
+## 6. Limitations
+
+- The foot movement delay is not measured; the speed depends on what you assume for it, which is the
+  point of the slider.
+- Path length is estimated from height, and central and peripheral segments differ in speed.
+- Small effect, noisy data: tens of trials per condition are needed for a ±10 ms interval.
+- Not diagnostic: it cannot detect neuropathy.
+
+## 7. Files
+
+- `index.html` — the app (UI, trial runner, charts, export).
+- `core.js` — simulator and statistics (browser and Node).
+- `validation/run.js`, `validation/legacy_v1.js`, `validation/RESULTS.md`, `validation/results.json`.
+- `CRITIQUE.md` — the self-review and responses.
+
+**About the v1.0 numbers.** The figures in earlier descriptions of this project (an apparent ~13 m/s
+from a 50 m/s simulated nerve, with a 2,000-resample bootstrap) are reproducible from tag `v1.0`; as
+explained above, the 13 m/s follows from the simulator's assumed 28 ms foot delay.
+
+## 8. Reading (verify before citing)
+
+- Hodges JL, Lehmann EL (1963). Estimates of location based on rank tests. Ann Math Stat 34:598–611.
+- Efron B, Tibshirani RJ (1993). An Introduction to the Bootstrap. Chapman & Hall.
+- Healthy adult motor conduction velocity ≈ 45–60 m/s; temperature dependence ≈ 1.5–2 m/s per °C.
+
+**Disclaimer:** NerveSpeed is for education only. It is not a medical device, not a nerve conduction
+study, and must never be used to make decisions about anyone's health.
 
 ---
 
-## 3. Running it
-
-Pure client-side HTML/JS — **no build, no server, no dependencies, no camera/mic.** Just double-click
-`index.html` (or serve it with `python3 -m http.server 4181`).
-
-### Two ways to use it
-1. **Simulate** — `Typical / Fast / Slowed conduction / Idealized` buttons generate reaction-time
-   trials from a known underlying conduction velocity (plus realistic central time, the
-   biomechanical penalty, and noise) and run the *exact same statistics*. The **Idealized** button
-   sets the biomechanical confound to zero so you can watch the apparent velocity jump from ~13 m/s
-   back up toward the true ~50 m/s — the clearest way to *see* the confound.
-2. **Test yourself** — set trials per block, run a **Hand block** (finger on Space), then a **Foot
-   block** (put the keyboard on the floor and tap Space with your big toe, or tap the box on a
-   touchscreen with your foot). Only respond on **green**.
-
-Export the **trials CSV**, **report JSON**, or **chart PNG**; **save** repeated runs for a session
-mean ± SD.
-
-> Verified against ground truth: the simulator's known velocities are recovered by the analysis —
-> Typical ≈ 13 m/s (confounded), Slowed ≈ 9 m/s, and **Idealized ≈ 50–60 m/s** with the confound
-> removed; a run where the foot isn't slower is reported *indeterminate* (no fabricated number).
-
----
-
-## 4. Using it *as a student research project*
-
-**Research question.** *How much of reaction time is nerve conduction vs. central processing, and can
-a reaction-time paradigm estimate conduction velocity — and what biases it?*
-
-**Hypotheses**
-- H1: ΔRT (foot − hand) scales with limb length across people (taller → larger ΔRT).
-- H2: The apparent velocity is *systematically lower* than textbook NCV, and the gap shrinks when the
-  movement is matched (the confound).
-- H3: Cooling a hand (briefly, safely) slows the apparent velocity (conduction is temperature-dependent).
-
-**Experiments**
-- Measure several volunteers; regress ΔRT against measured limb length → slope estimates a group
-  conduction velocity.
-- Compare **visual vs auditory** go-signals (auditory RT is faster/less variable).
-- **Cold vs warm** hand (a cool pack for a minute) → does apparent velocity drop? (Real NCV falls
-  ~2 m/s per °C.)
-- Vary trials/block and watch the bootstrap CI tighten — a lesson in measurement precision.
-
-**Analysis from the exported data**
-- Bootstrap / CI on velocity (built in); regression of RT vs path length.
-- Decompose RT into conduction (slope) vs processing (intercept).
-- Bland–Altman of repeat sessions (test–retest).
-
-**What to write up:** the reaction-time chain, the conduction-velocity estimate and its CI, the
-intercept (processing time) insight, and a rigorous discussion of the **biomechanical confound** and
-how a clinical NCV study removes it.
-
----
-
-## 5. Limitations (be upfront about these)
-
-- **Biomechanical confound** dominates: the foot is slower to *move*, not just to *signal*, so the
-  number underestimates true NCV. This is the headline caveat.
-- **Path length is estimated**, not measured; the geometric body length isn't exactly the neural path.
-- **Display/keyboard latency** adds a roughly constant offset (it mostly cancels in the hand−foot
-  difference, which is why the *difference* method is used).
-- **Small signal, big noise:** the hand/foot gap (~tens of ms) is comparable to trial-to-trial
-  variability, so many trials are needed — the CI makes this honest.
-- **Not diagnostic.** This cannot detect neuropathy; a real nerve conduction study is a different,
-  instrumented measurement.
-
-## 6. Possible extensions
-
-- **Auditory** go-signal and **release** (lift-off) responses for cleaner timing.
-- A **third site** (e.g., knee/thigh tap) to fit a proper RT-vs-distance regression instead of two points.
-- **Temperature** logging to demonstrate the conduction–temperature relationship.
-- Pair with the other tools into one "objective bedside-signs / measure-your-body" suite.
-
----
-
-## 7. Selected reading (verify before citing)
-
-- Healthy adult peripheral motor nerve conduction velocity ≈ 45–55 m/s.
-- Simple reaction-time literature: visual RT ≈ 200–270 ms, auditory faster; large central component.
-- Classic classroom "human nerve conduction / reaction-time chain" demonstrations.
-
----
-
-### Files
-- `index.html` — the entire app (UI + trial runner + bootstrap statistics + charts + export).
-
-**Disclaimer:** NerveSpeed is for education and curiosity only. It is not a medical device, is not a
-nerve conduction study, and must never be used to make decisions about anyone's health.
-
----
-
-Built by Akhilan S K (B.S. Medical Sciences and Engineering, IIT Madras). Part of a small set of tools that turn subjective bedside tests into measured numbers, alongside [PupilTrace](https://github.com/akhilan-workspace/pupiltrace), [DDKScope](https://github.com/akhilan-workspace/ddkscope) and [NerveSpeed](https://github.com/akhilan-workspace/nervespeed).
+Built by Akhilan S K (B.S. Medical Sciences and Engineering, IIT Madras).

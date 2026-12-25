@@ -1,0 +1,184 @@
+{
+ "generated": "2026-12-25T10:53:11.660Z",
+ "reps": 300,
+ "Lh": 0.75,
+ "Lf": 1.36,
+ "coreVersion": "2.0.0",
+ "cases": [
+  {
+   "name": "Typical",
+   "design": "abba",
+   "nPerBlock": 40,
+   "trueDelta": 40.2,
+   "trueApparent": 15.174129353233834,
+   "vTrue": 50,
+   "conductionMs": 12.200000000000003,
+   "v1": {
+    "biasDelta": -0.34976289690933143,
+    "rmseDelta": 10.645942246576904,
+    "medianV": 15.184805818881063,
+    "coverage": 0.9766666666666667,
+    "medianConductionClaim": 89.56325352504209
+   },
+   "v2": {
+    "biasDelta": -0.5614197054102381,
+    "rmseDelta": 8.736551860966085,
+    "medianV": 15.4395498728286,
+    "coverageDelta": 0.95,
+    "coverageV": 0.95,
+    "unbounded": 0.013333333333333334,
+    "medianNonConduction": 27.30897032578921
+   }
+  },
+  {
+   "name": "Fast",
+   "design": "abba",
+   "nPerBlock": 40,
+   "trueDelta": 33.09090909090909,
+   "trueApparent": 18.434065934065934,
+   "vTrue": 55,
+   "conductionMs": 11.090909090909092,
+   "v1": {
+    "biasDelta": -0.21827283731820737,
+    "rmseDelta": 7.6684532654112045,
+    "medianV": 18.3140951265854,
+    "coverage": 0.9766666666666667,
+    "medianConductionClaim": 74.26296273056002
+   },
+   "v2": {
+    "biasDelta": -0.35381005858486214,
+    "rmseDelta": 6.345431735598559,
+    "medianV": 18.59151178966384,
+    "coverageDelta": 0.9566666666666667,
+    "coverageV": 0.9566666666666667,
+    "unbounded": 0.0033333333333333335,
+    "medianNonConduction": 20.61067395592937
+   }
+  },
+  {
+   "name": "Slowed conduction",
+   "design": "abba",
+   "nPerBlock": 40,
+   "trueDelta": 51.78571428571429,
+   "trueApparent": 11.779310344827588,
+   "vTrue": 28,
+   "conductionMs": 21.785714285714292,
+   "v1": {
+    "biasDelta": -0.3629986585883918,
+    "rmseDelta": 11.501695228285449,
+    "medianV": 11.77320858671742,
+    "coverage": 0.9766666666666667,
+    "medianConductionClaim": 115.51651284887089
+   },
+   "v2": {
+    "biasDelta": -0.5712277003978393,
+    "rmseDelta": 9.428742184159093,
+    "medianV": 11.936937960376047,
+    "coverageDelta": 0.9533333333333334,
+    "coverageV": 0.9533333333333334,
+    "unbounded": 0.0033333333333333335,
+    "medianNonConduction": 38.901900239733806
+   }
+  },
+  {
+   "name": "Idealized (no foot delay)",
+   "design": "abba",
+   "nPerBlock": 40,
+   "trueDelta": 12.200000000000003,
+   "trueApparent": 50,
+   "vTrue": 50,
+   "conductionMs": 12.200000000000003,
+   "v1": {
+    "biasDelta": 0.07666849020696635,
+    "rmseDelta": 2.942841399468665,
+    "medianV": 49.927504933933164,
+    "coverage": 0.9633333333333334,
+    "medianConductionClaim": 27.239496663758615
+   },
+   "v2": {
+    "biasDelta": 0.023554368257500756,
+    "rmseDelta": 2.4435925326225756,
+    "medianV": 49.62679727016814,
+    "coverageDelta": 0.9466666666666667,
+    "coverageV": 0.9466666666666667,
+    "unbounded": 0.006666666666666667,
+    "medianNonConduction": 0.09174728287597844
+   }
+  },
+  {
+   "name": "Typical, 12 trials per block",
+   "design": "abba",
+   "nPerBlock": 12,
+   "trueDelta": 40.2,
+   "trueApparent": 15.174129353233834,
+   "vTrue": 50,
+   "conductionMs": 12.200000000000003,
+   "v1": {
+    "biasDelta": 0.7143152044368738,
+    "rmseDelta": 18.033794571707837,
+    "medianV": 14.967871682271522,
+    "coverage": 0.9833333333333333,
+    "medianConductionClaim": 90.86128328658229
+   },
+   "v2": {
+    "biasDelta": 0.8341637509671905,
+    "rmseDelta": 15.383878205067914,
+    "medianV": 15.308914962321367,
+    "coverageDelta": 0.9633333333333334,
+    "coverageV": 0.9633333333333334,
+    "unbounded": 0.3,
+    "medianNonConduction": 27.479021241759312
+   }
+  },
+  {
+   "name": "Typical + fatigue drift, blocked",
+   "design": "blocked",
+   "nPerBlock": 40,
+   "trueDelta": 40.2,
+   "trueApparent": 15.174129353233834,
+   "vTrue": 50,
+   "conductionMs": 12.200000000000003,
+   "v1": {
+    "biasDelta": 20.250709933996543,
+    "rmseDelta": 22.378874364472306,
+    "medianV": 10.015458494047628,
+    "coverage": 0.5933333333333334,
+    "medianConductionClaim": 135.790103933712
+   },
+   "v2": {
+    "biasDelta": 19.742136620816577,
+    "rmseDelta": 21.483178384578654,
+    "medianV": 10.099558006442626,
+    "coverageDelta": 0.38666666666666666,
+    "coverageV": 0.38666666666666666,
+    "unbounded": 0,
+    "medianNonConduction": 48.1990160266969
+   }
+  },
+  {
+   "name": "Typical + fatigue drift, ABBA",
+   "design": "abba",
+   "nPerBlock": 40,
+   "trueDelta": 40.2,
+   "trueApparent": 15.174129353233834,
+   "vTrue": 50,
+   "conductionMs": 12.200000000000003,
+   "v1": {
+    "biasDelta": -1.7244398400138652,
+    "rmseDelta": 10.983647383911594,
+    "medianV": 15.730314116330806,
+    "coverage": 0.9566666666666667,
+    "medianConductionClaim": 86.45726906292883
+   },
+   "v2": {
+    "biasDelta": -0.5037017093007724,
+    "rmseDelta": 9.078332420246937,
+    "medianV": 15.179105856196102,
+    "coverageDelta": 0.9466666666666667,
+    "coverageV": 0.9466666666666667,
+    "unbounded": 0.013333333333333334,
+    "medianNonConduction": 27.987021152010335
+   }
+  }
+ ]
+}

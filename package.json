@@ -1,0 +1,11 @@
+{
+  "name": "nervespeed",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Foot-minus-hand reaction delay and apparent nerve conduction speed (educational).",
+  "scripts": {
+    "test": "node --test test/core.test.js",
+    "validate": "node validation/run.js --check"
+  },
+  "license": "MIT"
+}

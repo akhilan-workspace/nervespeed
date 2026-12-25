@@ -1,0 +1,29 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const C = require('../core.js');
+
+test('Hodges–Lehmann shift recovers an exact shift', () => {
+  const a = [200, 210, 220, 230, 250, 300], b = a.map(v => v + 37);
+  assert.strictEqual(C.hodgesLehmann(a, b), 37);
+});
+test('velocity inversion and the unbounded case', () => {
+  assert.ok(Math.abs(C.velocity(0.61, 12.2, 0) - 50) < 0.01);
+  assert.strictEqual(C.velocity(0.61, 20, 25), Infinity);
+});
+test('ABBA order interleaves hand and foot halves', () => {
+  const s = C.simulate({ nPerBlock: 10, design: 'abba', seed: 3 });
+  assert.deepStrictEqual(s.order.slice(0, 5), Array(5).fill('hand'));
+  assert.deepStrictEqual(s.order.slice(5, 15), Array(10).fill('foot'));
+  assert.deepStrictEqual(s.order.slice(15), Array(5).fill('hand'));
+});
+test('analysis: CI on the delay covers the truth in most simulated sessions', () => {
+  let cover = 0; const R = 60;
+  for (let r = 0; r < R; r++) { const s = C.simulate(Object.assign({}, C.SCENARIOS.typical, { seed: 100 + r }));
+    const a = C.analyze(s.trials, { iters: 400, seed: r }); if (a.deltaCI[0] <= s.truth.dRT && s.truth.dRT <= a.deltaCI[1]) cover++; }
+  assert.ok(cover / R > 0.85, 'coverage ' + cover / R);
+});
+test('few trials with no real gap: speed reported as unbounded', () => {
+  const s = C.simulate({ biomech: 0, vTrue: 1e6, nPerBlock: 10, seed: 9 });
+  const a = C.analyze(s.trials, { iters: 400 });
+  assert.ok(!a.valid || a.ncvUnbounded);
+});
