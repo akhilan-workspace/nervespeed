@@ -251,10 +251,12 @@ function nextTrial(){ if(!State.running) return; if(State.idx>=State.perBlock){ 
 function showGo(){ if(!State.running) return; stim.className='stim go'; stim.innerHTML='TAP!<small>now</small>';
   // rAF timestamp: same clock as event.timeStamp; the paint follows within one frame (a constant that cancels in foot−hand)
   requestAnimationFrame(ts=>{ if(State.running){ State.stimOn=true; State.t0=ts; } }); }
+// keyboard and touchscreen latencies differ by tens of ms, so the device used is stored per trial and checked
+function inputOf(ev){ return !ev?'unknown':ev.type==='keydown'?'keyboard':(ev.pointerType||'pointer'); }
 function respond(ev){ if(!State.running) return; const now=(ev&&ev.timeStamp)||performance.now();
   if(!State.stimOn){ clearTimeout(State.goTimer); stim.className='stim too'; stim.innerHTML='Too soon!<small>wait for green, retrying</small>';
-    State.trials[State.running].push({rt:NaN,anticip:true,seq:State.k++}); State.nextTimer=setTimeout(nextTrial,900); return; }
-  const rt=now-State.t0; State.stimOn=false; State.trials[State.running].push({rt,anticip:false,seq:State.k++});
+    State.trials[State.running].push({rt:NaN,anticip:true,seq:State.k++,input:inputOf(ev)}); State.nextTimer=setTimeout(nextTrial,900); return; }
+  const rt=now-State.t0; State.stimOn=false; State.trials[State.running].push({rt,anticip:false,seq:State.k++,input:inputOf(ev)});
   stim.className='stim'; stim.innerHTML='<span class="rtbig">'+Math.round(rt)+' ms</span><small>'+(C.validRT(rt)?'good':rt<C.RT_MIN?'too fast (discarded)':'too slow (discarded)')+'</small>';
   $('sLast').textContent='last: '+Math.round(rt)+' ms'; State.idx++; updateStatus(); State.nextTimer=setTimeout(nextTrial,750); }
 function endBlock(){ State.running=null; State.blockIdx++; $('btnNext').disabled=false;
@@ -277,9 +279,12 @@ function simulate(key){ const sc=C.SCENARIOS[key], {Lh,Lf}=paths();
   updateStatus(); reanalyze(); }
 
 /* ---------- analysis + render ---------- */
+// Some browsers (Firefox with fingerprinting protection, Safari in some modes) round timestamps to many ms
+const TIMER_RES=(()=>{ let best=Infinity; for(let i=0;i<20;i++){ const a=performance.now(); let b=a; while(b===a) b=performance.now(); best=Math.min(best,b-a); } return best; })();
 function reanalyze(){ const nh=State.trials.hand.filter(t=>C.validRT(t.rt)).length, nf=State.trials.foot.filter(t=>C.validRT(t.rt)).length;
   if(nh<3||nf<3) return; const {Lh,Lf}=paths();
   State.results=C.analyze(State.trials,{Lh,Lf,biomechAssumed:0,seed:State.sourceLabel.startsWith('sim')&&$('demoSeed').checked?99:(Math.random()*1e9)|0});
+  if(!State.sourceLabel.startsWith('sim')&&TIMER_RES>2){ State.results.quality.reasons.push('this browser rounds its clock to about '+TIMER_RES.toFixed(0)+' ms, which adds noise; Chrome or Edge give sub-millisecond timing'); if(State.results.quality.level==='Good') State.results.quality.level='Fair'; }
   renderResult(State.results); }
 $('bAssumed').oninput=function(){ $('bV').textContent=this.value+' ms'; if(State.results){ const r=State.results,b=+this.value;
   $('vImplied').textContent=speedText(C.velocity(r.dL,r.delta,b)); State.bShow=b; drawSens(r); } };
@@ -353,8 +358,8 @@ function renderSession(){ const box=$('sessionBox'),tb=$('sessBody'); if(!State.
   tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ State.session.splice(+b.dataset.del,1); renderSession(); });
   const ds=State.session.map(m=>m.d); $('sessSum').innerHTML=`Mean foot−hand delay <b>${C.mean(ds).toFixed(1)} ms</b>`+(ds.length>1?` ± ${C.sd(ds).toFixed(1)} (SD)`:'')+`, n=${ds.length}.`; }
 function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-$('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early\n';
-  for(const c of ['hand','foot']) State.trials[c].forEach(t=>{ csv+=`${c},${t.seq??''},${isFinite(t.rt)?t.rt.toFixed(1):''},${C.validRT(t.rt)?1:0},${t.anticip?1:0}\n`; });
+$('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early,input\n';
+  for(const c of ['hand','foot']) State.trials[c].forEach(t=>{ csv+=`${c},${t.seq??''},${isFinite(t.rt)?t.rt.toFixed(1):''},${C.validRT(t.rt)?1:0},${t.anticip?1:0},${t.input||''}\n`; });
   download('nervespeed_trials.csv',csv,'text/csv'); };
 $('btnJson').onclick=()=>{ const r=State.results; if(!r) return;
   download('nervespeed_report.json',JSON.stringify({ tool:'NerveSpeed v'+C.VERSION, generated:new Date().toISOString(), source:State.sourceLabel, design:$('design').value,

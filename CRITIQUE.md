@@ -90,3 +90,21 @@ Numbers below are from `validation/RESULTS.md` (300 simulated sessions per case,
 - (3) The setup card now says how to measure the path lengths with a tape.
 - (1) and (2) need a human study and hardware; they are written into README §5–6 as the next step
   rather than papered over.
+
+## Round 3 critique (harsher)
+
+1. **Mixed input devices go unnoticed.** The README told people to press Space with a finger and then tap the screen with a foot. Keyboards and touchscreens differ in input latency by tens of ms, which is larger than the whole nerve-travel time we are trying to see (about 12 ms). Nothing in the data recorded which device was used.
+2. **H1 (group regression on limb length) was sold as the fix for the movement-delay problem, without a power check.** Path difference varies only a few cm between adults, so the slope is tiny compared with person-to-person differences in movement delay.
+3. **"A constant movement delay cancels" assumes the delay does not depend on body size.** Taller people move a longer, heavier leg, so that assumption is doubtful.
+4. **Coarse browser clocks are silent.** Firefox with fingerprinting protection and some Safari modes round `performance.now()` and event timestamps to many ms. The app never checked.
+5. **Considered and rejected: a phone-vibration "skin" mode.** `navigator.vibrate` has unknown motor onset lag that varies by phone and is absent on iOS, so it would add a bigger unknown than it removes.
+
+## Round 3 responses
+
+| # | Change | Evidence |
+|---|---|---|
+| 1 | Each trial now stores its input device (keyboard, touch, mouse, pen). If hand and foot used different devices, the result is marked Poor with the reason. The CSV has an `input` column; README now says to use one device for both. | `test/core.test.js` "mixed input devices"; UI smoke test passes |
+| 2 | Added `groupRegression` and `simulateGroup` and a power study. With 30 people the 95% interval on the slope is ±124 ms/m around a true 20 ms/m, and only 8% of groups detect any slope; 1,000 people still give ±21 ms/m. README H1 rewritten as "not feasible as a class project". | `validation/group_power.js`, RESULTS.md "Round 3" |
+| 3 | Simulated: if movement delay grows 0.2 ms per cm of height, 5,000 people give 14 m/s instead of 50. Documented in RESULTS.md. | same |
+| 4 | The app measures its clock resolution at load; above 2 ms, live results get a note and drop from Good to Fair. | index.html `TIMER_RES` |
+| 5 | Not built; reason recorded here. | — |

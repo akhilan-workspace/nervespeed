@@ -27,3 +27,20 @@ test('few trials with no real gap: speed reported as unbounded', () => {
   const a = C.analyze(s.trials, { iters: 400 });
   assert.ok(!a.valid || a.ncvUnbounded);
 });
+
+test('round 3: mixed input devices are flagged Poor', () => {
+  const sim = C.simulate({ nPerBlock: 15, seed: 3 });
+  sim.trials.hand.forEach(t => t.input = 'keyboard');
+  sim.trials.foot.forEach(t => t.input = 'touch');
+  const r = C.analyze(sim.trials, { iters: 300 });
+  assert.ok(r.inputMismatch);
+  assert.strictEqual(r.quality.level, 'Poor');
+  sim.trials.foot.forEach(t => t.input = 'keyboard');
+  assert.ok(!C.analyze(sim.trials, { iters: 300 }).inputMismatch);
+});
+
+test('round 3: group regression recovers slope with a huge noiseless group', () => {
+  const g = C.simulateGroup({ n: 400, biomechSd: 0, se: 0.5, seed: 2 });
+  const f = C.groupRegression(g, 300, 1);
+  assert.ok(Math.abs(f.v - 50) < 5, 'v=' + f.v);
+});

@@ -143,6 +143,11 @@
     const seqs = c => all[c].filter(t => validRT(t.rt));
     res.driftRho = { hand: spearman(seqs('hand').map(t => t.seq ?? 0), seqs('hand').map(t => t.rt)),
                      foot: spearman(seqs('foot').map(t => t.seq ?? 0), seqs('foot').map(t => t.rt)) };
+    // input devices: a keyboard and a touchscreen differ in latency by tens of ms, which lands directly in Δ
+    const dom = c => { const n = {}; all[c].filter(t => validRT(t.rt)).forEach(t => { const k = t.input || 'unknown'; n[k] = (n[k] || 0) + 1; });
+      const e = Object.entries(n).sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : 'unknown'; };
+    res.input = { hand: dom('hand'), foot: dom('foot') };
+    res.inputMismatch = res.input.hand !== 'unknown' && res.input.foot !== 'unknown' && res.input.hand !== res.input.foot;
     res.valid = res.delta > 0 && res.deltaCI[1] > 0;
     res.quality = score(res);
     return res;
@@ -150,14 +155,36 @@
   const RANK = { Good: 0, Fair: 1, Poor: 2 }, worse = (x, y) => RANK[y] > RANK[x] ? y : x;
   function score(r) {
     const reasons = []; let lvl = 'Good';
-    if (!r.valid) return { level: 'Poor', reasons: ['the foot was not reliably slower than the hand'] };
+    if (!r.valid) return { level: 'Poor', reasons: ['the foot was not reliably slower than the hand'].concat(r.inputMismatch ? ['the two conditions used different input devices (' + r.input.hand + ' vs ' + r.input.foot + ')'] : []) };
     if (r.deltaCI[0] <= 0) { reasons.push('the 95% interval for the foot−hand delay includes zero, so the speed has no upper bound'); lvl = worse(lvl, 'Fair'); }
     if (r.nHand < 15 || r.nFoot < 15) { reasons.push('few trials, so the interval is wide; about ' + r.nFor10ms + ' per condition would pin the delay to ±10 ms'); lvl = worse(lvl, 'Fair'); }
     if (r.anticipations > Math.max(2, 0.2 * (r.nHand + r.nFoot))) { reasons.push('many early responses: wait for green'); lvl = worse(lvl, 'Fair'); }
+    if (r.inputMismatch) { reasons.push('the two conditions used different input devices (' + r.input.hand + ' vs ' + r.input.foot + '); their latencies differ by tens of ms, so use the same device for both'); lvl = worse(lvl, 'Poor'); }
     if (Math.abs(r.driftRho.hand) > 0.5 || Math.abs(r.driftRho.foot) > 0.5) { reasons.push('reaction times drift strongly across the session (fatigue or practice); prefer the ABBA order'); lvl = worse(lvl, 'Fair'); }
     return { level: lvl, reasons };
   }
 
-  return { VERSION, SCENARIOS, mulberry32, gauss, median, quantile, mad, mean, sd, hodgesLehmann, spearman,
+  /**
+   * Group design: regress each person's Δ on their Δpath. The slope (ms per m) is 1/velocity and is not biased by a
+   * movement delay that is the same on average for everyone. Returns slope, velocity and a bootstrap CI over people.
+   */
+  function groupRegression(people, iters = 2000, seed = 5) {
+    const fit = ps => { const mx = mean(ps.map(p => p.dL)), my = mean(ps.map(p => p.delta)); let sxy = 0, sxx = 0;
+      for (const p of ps) { sxy += (p.dL - mx) * (p.delta - my); sxx += (p.dL - mx) ** 2; } const b = sxx ? sxy / sxx : NaN; return { slope: b, intercept: my - b * mx }; };
+    const f = fit(people), rng = mulberry32(seed), bs = [];
+    for (let k = 0; k < iters; k++) { const s = people.map(() => people[(rng() * people.length) | 0]); const b = fit(s).slope; if (Number.isFinite(b)) bs.push(b); }
+    const ci = [quantile(bs, 0.025), quantile(bs, 0.975)], v = b => b > 0 ? 1000 / b : Infinity;
+    return { n: people.length, slope: f.slope, intercept: f.intercept, slopeCI: ci, v: v(f.slope), vCI: [v(ci[1]), v(ci[0])] };
+  }
+  /** Simulate a group of people: heights ~ N(mean, sd) cm, per-person movement delay ~ N(b, bSd), measurement SE. */
+  function simulateGroup(o) {
+    const p = Object.assign({ n: 20, hMean: 168, hSd: 9, vTrue: 50, biomech: 28, biomechSd: 8, se: 8, biomechPerCm: 0, seed: 1 }, o), rng = mulberry32(p.seed), out = [];
+    for (let i = 0; i < p.n; i++) { const h = p.hMean + p.hSd * gauss(rng), path = pathsFromHeight(h), dL = path.foot - path.hand;
+      const b = p.biomech + p.biomechSd * gauss(rng) + p.biomechPerCm * (h - p.hMean);
+      out.push({ h, dL, delta: dL / p.vTrue * 1000 + b + p.se * gauss(rng) }); }
+    return out;
+  }
+
+  return { VERSION, SCENARIOS, groupRegression, simulateGroup, mulberry32, gauss, median, quantile, mad, mean, sd, hodgesLehmann, spearman,
     validRT, RT_MIN, RT_MAX, pathsFromHeight, simulate, analyze, velocity };
 });

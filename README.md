@@ -98,16 +98,21 @@ serve it: `python3 -m http.server 4181`. To rerun the validation: `node validati
 
 1. Enter your height (or measured path lengths) and choose trials per condition (30+ recommended).
 2. Press **Start next block** and follow the sequence. Respond only when the box turns green: Space
-   with a finger, then Space with your big toe (keyboard on the floor) or tap the box with your foot.
+   with a finger, then Space with your big toe (keyboard on the floor). Use the same device for both
+   conditions: a keyboard and a touchscreen differ in latency by tens of ms, which lands straight in Δ,
+   so the app records the device per trial and marks the result Poor when the two differ.
 3. Read the delay and its interval, then move the assumption slider.
 
 Export the trials CSV (with trial order), a full JSON report, or the chart.
 
 ## 5. Using it as a student research project
 
-- **H1:** Δ scales with limb length across people (taller → larger Δ). Regress Δ on measured path
-  difference across volunteers; the slope is a group-level conduction estimate that a constant
-  movement delay doesn't bias.
+- **H1 (not feasible as a class project):** Δ scales with limb length across people. The slope of Δ
+  on path difference is 1/velocity, about 20 ms per metre. But path difference varies only ~5 cm
+  between people of normal height, while person-to-person movement delay varies by several ms, so
+  in simulation the 95% interval on the slope is ±124 ms/m with 30 people and still ±21 ms/m with
+  1,000 (`validation/group_power.js`). The app includes the regression (`groupRegression`) for
+  anyone who wants to try, but expect "no detectable effect" from a class-sized group.
 - **H2:** cooling the leg (safely, briefly) increases Δ, since conduction slows ~1.5–2 m/s per °C.
 - **H3:** auditory go-signals shorten both reaction times but leave Δ unchanged.
 - Report Δ with its interval, the trial count, the block order and the drift diagnostic.
