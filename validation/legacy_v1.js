@@ -1,4 +1,4 @@
-/* NerveSpeed v1.0 statistics, copied from the v1.0 index.html (tag v1.0) and wrapped for Node,
+/* NerveSpeed v1.0 statistics, copied from the v1.0 index.html (branch v1.0) and wrapped for Node,
  * so v1 and v2 can be compared on identical simulated data. Logic unchanged. */
 'use strict';
 const { mulberry32 } = require('../core.js');

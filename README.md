@@ -76,7 +76,7 @@ trial planning: trials per condition for a ±10 ms interval, from the observed s
 
 `node validation/run.js` simulates sessions from an ex-Gaussian reaction-time model with keyboard
 polling, anticipations, lapses and optional fatigue drift, and analyses each with both the v1.0
-statistics (`validation/legacy_v1.js`, copied from tag `v1.0`) and v2's. 300 sessions per row:
+statistics (`validation/legacy_v1.js`, copied from the `v1.0` branch) and v2's. 300 sessions per row:
 
 | Case (40 trials per condition) | True Δ | v1 Δ RMSE | v2 Δ RMSE | v2 Δ CI coverage |
 |---|---|---|---|---|
@@ -128,7 +128,7 @@ Export the trials CSV (with trial order), a full JSON report, or the chart.
 - `CRITIQUE.md` — the self-review and responses.
 
 **About the v1.0 numbers.** The figures in earlier descriptions of this project (an apparent ~13 m/s
-from a 50 m/s simulated nerve, with a 2,000-resample bootstrap) are reproducible from tag `v1.0`; as
+from a 50 m/s simulated nerve, with a 2,000-resample bootstrap) are reproducible from the `v1.0` branch; as
 explained above, the 13 m/s follows from the simulator's assumed 28 ms foot delay.
 
 ## 8. Reading (verify before citing)
