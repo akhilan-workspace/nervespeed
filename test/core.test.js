@@ -44,3 +44,11 @@ test('round 3: group regression recovers slope with a huge noiseless group', () 
   const f = C.groupRegression(g, 300, 1);
   assert.ok(Math.abs(f.v - 50) < 5, 'v=' + f.v);
 });
+
+test('round 6: comparing two sessions finds a large change and not a null one', () => {
+  const v = s => ({ hand: s.trials.hand.map(t => t.rt).filter(C.validRT), foot: s.trials.foot.map(t => t.rt).filter(C.validRT) });
+  const a = C.simulate({ nPerBlock: 40, seed: 31 }), same = C.simulate({ nPerBlock: 40, seed: 32 }), big = C.simulate({ nPerBlock: 40, seed: 33, biomech: 28 + 60 });
+  assert.ok(!C.compareSessions(v(a), v(same), { iters: 500 }).changed);
+  const c = C.compareSessions(v(a), v(big), { iters: 500 });
+  assert.ok(c.changed && c.change > 30, JSON.stringify(c));
+});

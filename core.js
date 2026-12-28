@@ -185,6 +185,21 @@
     return out;
   }
 
-  return { VERSION, SCENARIOS, groupRegression, simulateGroup, mulberry32, gauss, median, quantile, mad, mean, sd, hodgesLehmann, spearman,
+  /**
+   * Compare two sessions of the same person (e.g. before and after cooling the leg). Each session is
+   * { hand: [rt...], foot: [rt...] } of valid reaction times. Returns the change in the foot−hand delay (B − A)
+   * with a percentile bootstrap 95% interval (trials resampled within each block of each session) and whether the
+   * interval excludes zero. A movement delay that is the same in both sessions cancels in this difference.
+   */
+  function compareSessions(A, B, opts) {
+    const o = Object.assign({ iters: 2000, seed: 17 }, opts), rng = mulberry32(o.seed);
+    const ok = s => s.hand.length >= 5 && s.foot.length >= 5; if (!ok(A) || !ok(B)) return null;
+    const dA = hodgesLehmann(A.hand, A.foot), dB = hodgesLehmann(B.hand, B.foot), bA = bootstrapShift(A.hand, A.foot, o.iters, rng), bB = bootstrapShift(B.hand, B.foot, o.iters, rng);
+    const diffs = bA.map((v, i) => bB[i] - v), ci = [quantile(diffs, 0.025), quantile(diffs, 0.975)];
+    const se = (ci[1] - ci[0]) / 3.92; // smallest change these two sessions could detect 80% of the time: about 2.8 standard errors
+    return { dA, dB, change: dB - dA, ci, changed: ci[0] > 0 || ci[1] < 0, minDetectable: 2.8 * se };
+  }
+
+  return { VERSION, SCENARIOS, compareSessions, groupRegression, simulateGroup, mulberry32, gauss, median, quantile, mad, mean, sd, hodgesLehmann, spearman,
     validRT, RT_MIN, RT_MAX, pathsFromHeight, simulate, analyze, velocity };
 });

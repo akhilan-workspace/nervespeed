@@ -176,11 +176,11 @@
           <div class="metric"><div class="k">Early / lapses</div><div class="v" id="mAnt">—</div></div>
         </div>
         <div class="slider-row">Assumed foot movement delay
-          <input type="range" id="bAssumed" min="0" max="50" value="0"><span class="chip" id="bV">0 ms</span>
+          <input type="range" id="bAssumed" min="0" max="50" value="0" aria-label="Assumed foot movement delay in milliseconds"><span class="chip" id="bV">0 ms</span>
           <span>→ implied conduction speed <b id="vImplied">—</b></span></div>
-        <canvas id="chart" class="chart" width="900" height="220"></canvas>
+        <canvas id="chart" class="chart" width="900" height="220" role="img" aria-label="Hand and foot reaction times, one dot per trial; the numbers are in the result text"></canvas>
         <div class="clabel">Reaction-time distributions: each dot is a trial, the tick is the median.</div>
-        <canvas id="sens" class="chart" width="900" height="200"></canvas>
+        <canvas id="sens" class="chart" width="900" height="200" role="img" aria-label="Implied conduction speed for each assumed foot movement delay"></canvas>
         <div class="clabel">Implied conduction speed for each assumed foot movement delay, with its 95% band. The grey band is the textbook 45–60 m/s.</div>
         <div class="interp" id="interp"></div>
         <div class="export-row">
@@ -194,6 +194,12 @@
           <table class="sess"><thead><tr><th>#</th><th>Source</th><th class="num">Δ ms</th><th class="num">95% CI</th>
             <th class="num">Apparent m/s</th><th>Conf.</th><th></th></tr></thead><tbody id="sessBody"></tbody></table>
           <div class="sess-sum" id="sessSum"></div>
+          <div class="compare hidden" id="cmpBox" style="margin-top:10px">
+            <b>Compare two measurements</b> (e.g. before and after cooling the leg):
+            <label class="optc">before <select id="cmpA" aria-label="Measurement before"></select></label>
+            <label class="optc">after <select id="cmpB" aria-label="Measurement after"></select></label>
+            <div id="cmpOut" class="sess-sum" style="margin-top:6px"></div>
+          </div>
           <button class="btn sm" id="btnClearSess" style="margin-top:8px">Clear session</button>
         </div>
       </div>
@@ -352,12 +358,26 @@ function drawSens(r){ const cv=$('sens'),ctx=cv.getContext('2d'),W=cv.width,H=cv
 
 /* ---------- session + export ---------- */
 $('btnSave').onclick=()=>{ const r=State.results; if(!r||!r.valid){ toast('Only valid measurements can be saved.'); return; }
-  State.session.push({src:State.sourceLabel,d:r.delta,ci:r.deltaCI,v:r.ncv,unb:r.ncvUnbounded,conf:r.quality.level}); renderSession(); toast('Measurement saved.'); };
+  State.session.push({src:State.sourceLabel,d:r.delta,ci:r.deltaCI,v:r.ncv,unb:r.ncvUnbounded,conf:r.quality.level,hand:r.hand.slice(),foot:r.foot.slice()}); renderSession(); toast('Measurement saved.'); };
 $('btnClearSess').onclick=()=>{ State.session=[]; renderSession(); };
+// before/after comparison of two saved measurements: change in the foot−hand delay with a bootstrap 95% interval
+function renderCompare(){ const box=$('cmpBox'), S=State.session; if(S.length<2){ box.classList.add('hidden'); return; } box.classList.remove('hidden');
+  const fresh=State.cmpN!==S.length; State.cmpN=S.length; // a new or removed measurement resets the choice to the latest two
+  for(const [id,def] of [['cmpA',S.length-2],['cmpB',S.length-1]]){ const sel=$(id), keep=!fresh&&sel.value!==''&&+sel.value<S.length?+sel.value:def;
+    sel.innerHTML=S.map((m,i)=>`<option value="${i}">#${i+1} ${escapeHtml(m.src)}</option>`).join(''); sel.value=keep; }
+  const a=S[+$('cmpA').value], b=S[+$('cmpB').value], out=$('cmpOut');
+  if(a===b){ out.textContent='Pick two different measurements.'; return; }
+  const c=C.compareSessions(a,b,{iters:2000}); if(!c){ out.textContent='Each measurement needs at least 5 valid trials per condition.'; return; }
+  const sign=v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(0);
+  out.innerHTML=`The foot−hand delay changed by <b>${sign(c.change)} ms</b> (95% CI ${sign(c.ci[0])} to ${sign(c.ci[1])} ms). `+
+    (c.changed?'That change is larger than the measurement noise. ':'That is within the measurement noise, so no change is shown. ')+
+    `With these trial counts, only a change of about <b>${c.minDetectable.toFixed(0)} ms</b> or more would usually be detected. For scale: cooling the leg from 50 to 30 m/s adds only about ${(1000*(State.results?State.results.dL:0.61)*(1/30-1/50)).toFixed(0)} ms.`; }
+$('cmpA').onchange=$('cmpB').onchange=renderCompare;
 function renderSession(){ const box=$('sessionBox'),tb=$('sessBody'); if(!State.session.length){ box.classList.add('hidden'); return; } box.classList.remove('hidden');
   tb.innerHTML=State.session.map((m,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(m.src)}</td><td class="num">${m.d.toFixed(0)}</td><td class="num">${m.ci[0].toFixed(0)}–${m.ci[1].toFixed(0)}</td>
     <td class="num">${m.unb?'unbounded':m.v.toFixed(1)}</td><td>${m.conf}</td><td><button class="btn sm" data-del="${i}" style="padding:2px 7px">✕</button></td></tr>`).join('');
   tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ State.session.splice(+b.dataset.del,1); renderSession(); });
+  renderCompare();
   const ds=State.session.map(m=>m.d); $('sessSum').innerHTML=`Mean foot−hand delay <b>${C.mean(ds).toFixed(1)} ms</b>`+(ds.length>1?` ± ${C.sd(ds).toFixed(1)} (SD)`:'')+`, n=${ds.length}.`; }
 function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 $('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early,input\n';

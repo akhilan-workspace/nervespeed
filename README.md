@@ -119,7 +119,10 @@ Export the trials CSV (with trial order), a full JSON report, or the chart.
   in simulation the 95% interval on the slope is ±124 ms/m with 30 people and still ±21 ms/m with
   1,000 (`validation/group_power.js`). The app includes the regression (`groupRegression`) for
   anyone who wants to try, but expect "no detectable effect" from a class-sized group.
-- **H2:** cooling the leg (safely, briefly) increases Δ, since conduction slows ~1.5–2 m/s per °C.
+- **H2 (not feasible either):** cooling the leg slows conduction (~1.5–2 m/s per °C), but even 50 → 30 m/s
+  adds only about 8 ms over a 61 cm path. The app's before/after comparison (save two measurements, then
+  compare) gives the change with a 95% interval and says how small a change it could detect; with 60 trials
+  per condition that is far above 8 ms (`validation/compare.js`).
 - **H3:** auditory go-signals shorten both reaction times but leave Δ unchanged.
 - Report Δ with its interval, the trial count, the block order and the drift diagnostic.
 

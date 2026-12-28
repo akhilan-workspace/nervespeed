@@ -124,3 +124,17 @@ Tested on identical simulated sessions (`validation/estimators.js`, 400 per row)
 ## Round 5 response
 
 All whole-millisecond values in the result text now go through one formatter that rounds first, prints 0 instead of −0, and uses a real minus sign for negatives. The typical demo now reads "(95% CI 0 to 42)"; UI smoke test passes.
+
+## Round 6 critique
+
+1. **No way to compare two measurements.** The research uses in the README (before/after cooling, H2) need a change with an interval, and the app only showed single sessions.
+2. **The cooling experiment was never checked for feasibility**, just as the group study wasn't before round 3.
+3. **Screen readers got nothing from the charts or the delay slider** (no text alternative or label).
+
+## Round 6 responses
+
+| # | Change | Evidence |
+|---|---|---|
+| 1 | `compareSessions`: change in the foot−hand delay between two saved measurements, with a bootstrap 95% interval (trials resampled within each block of each session), whether it excludes zero, and the smallest change those trial counts could detect. In the app: save two measurements, pick before and after. | `validation/compare.js`, 300 pairs per row: 4–6% false alarms with no change (also with fatigue drift in one session), 95–96% coverage; a 40 ms change found in 78% of pairs at 30 trials and 96% at 60 |
+| 2 | Cooling 50 → 30 m/s adds only about 8 ms over a 61 cm path; with 60 trials per condition the interval on a change is ±20 ms, so about 716 trials per condition per session would be needed. README H2 rewritten as not feasible, and the comparison text says how small a change it could detect. | Same table |
+| 3 | Charts have `role="img"` with a description; the delay slider and comparison pickers have labels. | Scorecard accessibility check passes |
