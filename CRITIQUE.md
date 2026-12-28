@@ -108,3 +108,11 @@ Numbers below are from `validation/RESULTS.md` (300 simulated sessions per case,
 | 3 | Simulated: if movement delay grows 0.2 ms per cm of height, 5,000 people give 14 m/s instead of 50. Documented in RESULTS.md. | same |
 | 4 | The app measures its clock resolution at load; above 2 ms, live results get a note and drop from Good to Fair. | index.html `TIMER_RES` |
 | 5 | Not built; reason recorded here. | — |
+
+## Round 4 critique
+
+1. **"30+ trials per condition" was taken as given.** Nobody checked whether a smarter estimator could reach the same precision with fewer trials, which matters because a long session brings fatigue and drift.
+
+## Round 4 response
+
+Tested on identical simulated sessions (`validation/estimators.js`, 400 per row): the difference of medians, the app's Hodges–Lehmann shift, and an ex-Gaussian maximum-likelihood shift. Hodges–Lehmann already beats the median difference by 10–17% in error. The likelihood fit improves on it by only 3–7% in error, i.e. 9–14% fewer trials, and it relies on the reaction-time shape being ex-Gaussian. Not worth the fragility, so the app keeps Hodges–Lehmann; the table is in RESULTS.md. The precision limit is the spread of reaction times itself, not the estimator.
