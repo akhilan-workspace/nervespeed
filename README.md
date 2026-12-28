@@ -5,6 +5,12 @@
 > how much of that delay real nerve conduction can explain.
 > **Not a medical device. Not a nerve conduction study.**
 
+[![validation](https://github.com/akhilan-workspace/nervespeed/actions/workflows/validate.yml/badge.svg)](https://github.com/akhilan-workspace/nervespeed/actions/workflows/validate.yml)
+
+<img src="docs/screenshot.png" width="360" alt="NerveSpeed result on a simulated session">
+
+*NerveSpeed's result panel on a simulated session, with the simulation truth shown underneath.*
+
 Part of a small set of tools that turn subjective bedside tests into measured numbers, with
 [PupilTrace](https://github.com/akhilan-workspace/pupiltrace) and
 [DDKScope](https://github.com/akhilan-workspace/ddkscope).
