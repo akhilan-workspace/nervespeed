@@ -116,3 +116,11 @@ Numbers below are from `validation/RESULTS.md` (300 simulated sessions per case,
 ## Round 4 response
 
 Tested on identical simulated sessions (`validation/estimators.js`, 400 per row): the difference of medians, the app's Hodges–Lehmann shift, and an ex-Gaussian maximum-likelihood shift. Hodges–Lehmann already beats the median difference by 10–17% in error. The likelihood fit improves on it by only 3–7% in error, i.e. 9–14% fewer trials, and it relies on the reaction-time shape being ex-Gaussian. Not worth the fragility, so the app keeps Hodges–Lehmann; the table is in RESULTS.md. The precision limit is the spread of reaction times itself, not the estimator.
+
+## Round 5 critique
+
+1. **The result text could print "−0" as "-0".** Seen on the typical demo: "(95% CI -0 to 42)". A reader takes "-0" for a typo and trusts the rest less.
+
+## Round 5 response
+
+All whole-millisecond values in the result text now go through one formatter that rounds first, prints 0 instead of −0, and uses a real minus sign for negatives. The typical demo now reads "(95% CI 0 to 42)"; UI smoke test passes.

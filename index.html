@@ -253,6 +253,8 @@ function showGo(){ if(!State.running) return; stim.className='stim go'; stim.inn
   requestAnimationFrame(ts=>{ if(State.running){ State.stimOn=true; State.t0=ts; } }); }
 // keyboard and touchscreen latencies differ by tens of ms, so the device used is stored per trial and checked
 function inputOf(ev){ return !ev?'unknown':ev.type==='keydown'?'keyboard':(ev.pointerType||'pointer'); }
+// whole-number ms with a real minus sign and no "-0"
+const f0=v=>{ const n=Math.round(v); return n<0?'\u2212'+Math.abs(n):String(Math.abs(n)); };
 function respond(ev){ if(!State.running) return; const now=(ev&&ev.timeStamp)||performance.now();
   if(!State.stimOn){ clearTimeout(State.goTimer); stim.className='stim too'; stim.innerHTML='Too soon!<small>wait for green, retrying</small>';
     State.trials[State.running].push({rt:NaN,anticip:true,seq:State.k++,input:inputOf(ev)}); State.nextTimer=setTimeout(nextTrial,900); return; }
@@ -295,7 +297,7 @@ const CONFCLS={Good:'v-good',Fair:'v-warn',Poor:'v-bad'};
 function renderResult(r){ $('emptyResult').classList.add('hidden'); $('resultBody').classList.remove('hidden');
   const ok=r.valid&&isFinite(r.delta);
   $('dVal').textContent=ok?(r.delta>0?'+':'')+r.delta.toFixed(0):'—';
-  $('dCi').textContent=ok?`foot − hand delay (Hodges–Lehmann) · 95% CI ${r.deltaCI[0].toFixed(0)} to ${r.deltaCI[1].toFixed(0)} ms`:'foot − hand delay';
+  $('dCi').textContent=ok?`foot − hand delay (Hodges–Lehmann) · 95% CI ${f0(r.deltaCI[0])} to ${f0(r.deltaCI[1])} ms`:'foot − hand delay';
   const v=vClass(r); $('verdict').className='verdict '+v.cls; $('verdict').textContent=v.txt;
   $('confBadge').className='conf '+CONFCLS[r.quality.level]; $('confBadge').textContent='confidence: '+r.quality.level;
   $('mRtH').textContent=r.nHand?Math.round(r.mh)+' ms':'—'; $('mRtF').textContent=r.nFoot?Math.round(r.mf)+' ms':'—';
@@ -309,11 +311,11 @@ function renderResult(r){ $('emptyResult').classList.add('hidden'); $('resultBod
   if(!ok){ interp.className='interp bad'; interp.innerHTML='⚠ <b>Indeterminate.</b>'+reasonsHTML(r.quality.reasons)+
       '<div style="margin-top:6px">Run more trials, respond only on green, and use a quick finger tap and a quick toe tap on the same key.</div>'; return; }
   interp.className='interp'+(r.quality.level==='Good'?'':' warn');
-  const vtxt=r.ncvUnbounded?`at least ${r.ncvCI[0].toFixed(0)} m/s (no upper bound: the data can't rule out a zero delay)`:`${r.ncv.toFixed(1)} m/s (95% CI ${r.ncvCI[0].toFixed(0)}–${r.ncvCI[1].toFixed(0)})`;
-  interp.innerHTML=`Your toe responded <b>${r.delta.toFixed(0)} ms</b> later than your finger (95% CI ${r.deltaCI[0].toFixed(0)} to ${r.deltaCI[1].toFixed(0)} ms) `+
+  const vtxt=r.ncvUnbounded?`at least ${f0(r.ncvCI[0])} m/s (no upper bound: the data can't rule out a zero delay)`:`${r.ncv.toFixed(1)} m/s (95% CI ${f0(r.ncvCI[0])}–${f0(r.ncvCI[1])})`;
+  interp.innerHTML=`Your toe responded <b>${f0(r.delta)} ms</b> later than your finger (95% CI ${f0(r.deltaCI[0])} to ${f0(r.deltaCI[1])} ms) `+
     `over about <b>${Math.round(r.dL*100)} cm</b> of extra path. Treating all of that delay as conduction gives an apparent speed of <b>${vtxt}</b>.`+
     `<div style="margin-top:6px"><b>What the delay is made of:</b> at a textbook 50 m/s, conduction over ${Math.round(r.dL*100)} cm takes only <b>${r.conductionAtRef.toFixed(0)} ms</b>. `+
-    `The remaining <b>${r.nonConduction.toFixed(0)} ms</b> (95% CI ${r.nonConductionCI[0].toFixed(0)} to ${r.nonConductionCI[1].toFixed(0)}) is the foot being slower to move. `+
+    `The remaining <b>${f0(r.nonConduction)} ms</b> (95% CI ${f0(r.nonConductionCI[0])} to ${f0(r.nonConductionCI[1])}) is the foot being slower to move. `+
     `Of your ${Math.round(r.mh)} ms hand reaction, conduction to the hand is only ~${r.handConductionAtRef.toFixed(0)} ms; the rest is the eye, the brain and the muscle.</div>`+
     `<div style="margin-top:6px">Move the slider to assume a foot movement delay and watch the implied speed change. That sensitivity is why a clinical nerve conduction study stimulates the nerve directly at two points.</div>`+
     (r.quality.reasons.length?'<div style="margin-top:6px">Notes:'+reasonsHTML(r.quality.reasons)+'</div>':'')+
