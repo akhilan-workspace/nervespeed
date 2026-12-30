@@ -52,3 +52,14 @@ test('round 6: comparing two sessions finds a large change and not a null one', 
   const c = C.compareSessions(v(a), v(big), { iters: 500 });
   assert.ok(c.changed && c.change > 30, JSON.stringify(c));
 });
+
+test('restarted trials (focus lost, screen stalled) are counted but never used', () => {
+  const sim = C.simulate(Object.assign({}, C.SCENARIOS.typical, { nPerBlock: 30, seed: 7 }));
+  const base = C.analyze(sim.trials, {});
+  const t = { hand: sim.trials.hand.concat([{ rt: NaN, interrupted: true }, { rt: NaN, stalled: true }]), foot: sim.trials.foot.concat([{ rt: NaN, interrupted: true }]) };
+  const r = C.analyze(t, {});
+  assert.equal(r.interrupted, 2); assert.equal(r.stalled, 1);
+  assert.equal(r.nHand, base.nHand); assert.equal(r.nFoot, base.nFoot); assert.equal(r.delta, base.delta);
+  assert.equal(r.anticipations, base.anticipations);
+  assert.ok(r.quality.reasons.some(s => /lost focus/.test(s)));
+});

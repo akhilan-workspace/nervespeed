@@ -138,3 +138,16 @@ All whole-millisecond values in the result text now go through one formatter tha
 | 1 | `compareSessions`: change in the foot−hand delay between two saved measurements, with a bootstrap 95% interval (trials resampled within each block of each session), whether it excludes zero, and the smallest change those trial counts could detect. In the app: save two measurements, pick before and after. | `validation/compare.js`, 300 pairs per row: 4–6% false alarms with no change (also with fatigue drift in one session), 95–96% coverage; a 40 ms change found in 78% of pairs at 30 trials and 96% at 60 |
 | 2 | Cooling 50 → 30 m/s adds only about 8 ms over a 61 cm path; with 60 trials per condition the interval on a change is ±20 ms, so about 716 trials per condition per session would be needed. README H2 rewritten as not feasible, and the comparison text says how small a change it could detect. | Same table |
 | 3 | Charts have `role="img"` with a description; the delay slider and comparison pickers have labels. | Scorecard accessibility check passes |
+
+## Round 7 critique
+
+1. **A trial could be timed while the tab was in the background.** Switching tabs, a notification that takes focus, or a phone call on a mobile browser throttles timers to once a second or more and stops painting. The green signal then appears late, or the reaction is timed from a frame that was never shown. Nothing marked those trials, so one interruption could add a reaction time hundreds of milliseconds off, or cut one short.
+2. **A busy page shifted the go time.** The go time is the timestamp of the frame that paints green. If the page is held up (garbage collection, another heavy tab), that frame comes late, and nothing checked how late.
+
+## Round 7 responses
+
+| # | Change | Evidence |
+|---|---|---|
+| 1 | Hiding the tab or losing window focus pauses the test. A trial in progress is stored as restarted (never counted), and the test waits for a tap or Space before starting that trial again. | Headless Chrome test of the live app: a hide during the wait and a focus loss while green both paused the test, no green appeared during a 3 s hidden period, both trials were redone, and 12 valid trials per condition were still collected. |
+| 2 | If green is painted more than 50 ms after it was due, the trial is redone and counted as stalled; many stalls lower the quality rating. | Same test with an injected 90 ms stall: the trial was redone and counted. |
+| 1, 2 | The CSV has a `restarted` column, and the JSON has both counts. | `npm test`: restarted trials leave the estimate, the trial counts and the early-response count exactly unchanged. |

@@ -111,6 +111,8 @@
     const res = { version: VERSION, nHand: hand.length, nFoot: foot.length, hand, foot, Lh: o.Lh, Lf: o.Lf, dL,
       anticipations: all.hand.concat(all.foot).filter(t => t.anticip || (Number.isFinite(t.rt) && t.rt < RT_MIN)).length,
       lapses: all.hand.concat(all.foot).filter(t => Number.isFinite(t.rt) && t.rt > RT_MAX).length,
+      // trials restarted because the tab lost focus, or because the display stalled before showing green: never counted
+      interrupted: all.hand.concat(all.foot).filter(t => t.interrupted).length, stalled: all.hand.concat(all.foot).filter(t => t.stalled).length,
       biomechAssumed: o.biomechAssumed, vRef: o.vRef };
     res.mh = median(hand); res.mf = median(foot); res.dMedian = res.mf - res.mh;
     res.iqrH = [quantile(hand, 0.25), quantile(hand, 0.75)]; res.iqrF = [quantile(foot, 0.25), quantile(foot, 0.75)];
@@ -160,6 +162,8 @@
     if (r.nHand < 15 || r.nFoot < 15) { reasons.push('few trials, so the interval is wide; about ' + r.nFor10ms + ' per condition would pin the delay to ±10 ms'); lvl = worse(lvl, 'Fair'); }
     if (r.anticipations > Math.max(2, 0.2 * (r.nHand + r.nFoot))) { reasons.push('many early responses: wait for green'); lvl = worse(lvl, 'Fair'); }
     if (r.inputMismatch) { reasons.push('the two conditions used different input devices (' + r.input.hand + ' vs ' + r.input.foot + '); their latencies differ by tens of ms, so use the same device for both'); lvl = worse(lvl, 'Poor'); }
+    if (r.interrupted) reasons.push(r.interrupted + ' trial' + (r.interrupted > 1 ? 's were' : ' was') + ' restarted because the window lost focus (they are not counted)');
+    if (r.stalled > Math.max(2, 0.1 * (r.nHand + r.nFoot))) { reasons.push('the screen often stalled before showing green (' + r.stalled + ' trials redone); close other tabs and apps, since a stalled display adds timing error'); lvl = worse(lvl, 'Fair'); }
     if (Math.abs(r.driftRho.hand) > 0.5 || Math.abs(r.driftRho.foot) > 0.5) { reasons.push('reaction times drift strongly across the session (fatigue or practice); prefer the ABBA order'); lvl = worse(lvl, 'Fair'); }
     return { level: lvl, reasons };
   }

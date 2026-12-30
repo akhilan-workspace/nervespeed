@@ -77,6 +77,10 @@ trial planning: trials per condition for a ±10 ms interval, from the observed s
 - **Timing.** The go time is the `requestAnimationFrame` timestamp just before the green frame is
   painted; the response time is the key or pointer event's `timeStamp` (same clock). Display and
   keyboard latency add a near-constant offset that cancels in foot − hand.
+- **Interruptions.** If the tab is hidden or the window loses focus during a trial, browsers throttle timers and stop
+  painting, so the green signal can appear late. The test pauses, the trial is voided and restarts when you come back.
+  If the page is busy and green is painted more than 50 ms after it was due, that trial is redone too. Both counts are
+  in the CSV and JSON and never enter the estimate.
 
 ## 3. Validation (summary)
 
