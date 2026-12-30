@@ -63,3 +63,10 @@ test('restarted trials (focus lost, screen stalled) are counted but never used',
   assert.equal(r.anticipations, base.anticipations);
   assert.ok(r.quality.reasons.some(s => /lost focus/.test(s)));
 });
+
+test('practice trials are recorded but not analysed', () => {
+  const a = C.simulate(Object.assign({}, C.SCENARIOS.typical, { nPerBlock: 30, practiceN: 5, seed: 11 }));
+  assert.equal(a.trials.hand.filter(t => t.practice).length, 5); assert.equal(a.trials.foot.filter(t => t.practice).length, 5);
+  const r = C.analyze(a.trials, {}), strip = { hand: a.trials.hand.filter(t => !t.practice), foot: a.trials.foot.filter(t => !t.practice) };
+  const r2 = C.analyze(strip, {}); assert.equal(r.practice, 10); assert.equal(r.delta, r2.delta); assert.equal(r.nHand, r2.nHand);
+});

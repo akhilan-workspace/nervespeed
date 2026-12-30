@@ -26,6 +26,6 @@ for (const r of rows) md += `| ${r.label} | ${r.n} | ${(100 * r.changed).toFixed
 const cool = rows.find(r => r.label.startsWith('Leg cooled hard') && r.n === 60), se = cool.width / 3.92, need = Math.ceil(60 * Math.pow(2.8 * se / (0.61 / 30 * 1000 - 0.61 / 50 * 1000), 2));
 md += `\nThe comparison behaves as a 95% interval should (about 5% false alarms, about 95% coverage), and it finds a 40 ms change in ${(100 * rows.find(r => r.label.startsWith('Large') && r.n === 30).changed).toFixed(0)}% of pairs with 30 trials per condition and ${(100 * rows.find(r => r.label.startsWith('Large') && r.n === 60).changed).toFixed(0)}% with 60. But cooling the leg changes the foot−hand delay by only 3 ms (50 → 40 m/s) or 8 ms (50 → 30 m/s) over a 61 cm path, while the interval on a change is ±${(cool.width / 2).toFixed(0)} ms with 60 trials per condition. Detecting the 8 ms change 80% of the time would need about ${need} trials per condition in each session. The README's cooling experiment (H2) is therefore not feasible with reaction times, and the app says so when you compare two sessions.\n`;
 console.log(md);
-if (args.includes('--write')) fs.appendFileSync(path.join(__dirname, 'RESULTS.md'), md);
+if (args.includes('--write')) require('./_results.js')(md);
 if (args.includes('--check')) { const ok = rows.filter(r => r.label.startsWith('No real change (')).every(r => r.changed <= 0.08) && rows.every(r => r.cover >= 0.9);
   console.log(ok ? 'COMPARE CHECK PASSED' : 'COMPARE CHECK FAILED'); process.exit(ok ? 0 : 1); }

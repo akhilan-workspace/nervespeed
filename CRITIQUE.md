@@ -151,3 +151,15 @@ All whole-millisecond values in the result text now go through one formatter tha
 | 1 | Hiding the tab or losing window focus pauses the test. A trial in progress is stored as restarted (never counted), and the test waits for a tap or Space before starting that trial again. | Headless Chrome test of the live app: a hide during the wait and a focus loss while green both paused the test, no green appeared during a 3 s hidden period, both trials were redone, and 12 valid trials per condition were still collected. |
 | 2 | If green is painted more than 50 ms after it was due, the trial is redone and counted as stalled; many stalls lower the quality rating. | Same test with an injected 90 ms stall: the trial was redone and counted. |
 | 1, 2 | The CSV has a `restarted` column, and the JSON has both counts. | `npm test`: restarted trials leave the estimate, the trial counts and the early-response count exactly unchanged. |
+
+## Round 8 critique
+
+1. **The first trials of a session were analysed.** People are slower for their first few reactions while they settle in. Those trials all fall in the first hand block, which slows the hand and shortens foot − hand. In simulation a 100–200 ms slow start shortened it by 6–25 ms (true value 40 ms) and dropped the 95% interval coverage to 63–92%. Nothing in the app guarded against this, and a shorter gap means a faster apparent speed.
+2. **Slowing after each break was never checked either.** Each block begins after a pause, and the first trial after a pause is usually slow.
+
+## Round 8 responses
+
+| # | Change | Evidence (`validation/warmup.js`, 200 simulated sessions per cell) |
+|---|---|---|
+| 1 | The test now starts with 5 practice trials per limb, recorded and exported (CSV `practice` column) but never analysed. A checkbox turns them off. | Slow session start: bias −6 to −25 ms → within ±1.3 ms; coverage 63–92% → 93–97%. With no slow start, results are unchanged (bias within ±1 ms either way). |
+| 2 | No change needed. | A block start 150 ms slower changes the bias by at most 1 ms, because both limbs have the same number of block starts and the Hodges–Lehmann shift is not moved by a few slow trials. |

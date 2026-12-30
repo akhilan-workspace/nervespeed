@@ -21,4 +21,4 @@ let md = '\n## Round 3: group study power (README H1)\n\nSimulated people: heigh
 for (const r of rows) md += `| ${r.n} | ${(100 * r.coverage).toFixed(0)}% | ${(100 * r.slopeDetected).toFixed(0)}% | ±${r.halfWidth.toFixed(0)} ms/m |\n`;
 md += `\nIf movement delay grows 0.2 ms per cm of height (a plausible longer-leg effect), 5,000 people give a slope of ${biased.slope.toFixed(1)} ms/m, i.e. ${biased.v.toFixed(0)} m/s instead of 50: the "constant delay cancels" argument fails as soon as delay depends on body size.\n`;
 console.log(md);
-if (process.argv.includes('--write')) fs.appendFileSync(path.join(__dirname, 'RESULTS.md'), md);
+if (process.argv.includes('--write')) require('./_results.js')(md);

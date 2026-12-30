@@ -126,6 +126,7 @@
         <label class="opt">Order
           <select id="design"><option value="abba" selected>ABBA: hand, foot, foot, hand (cancels fatigue drift)</option>
             <option value="blocked">Blocked: all hand, then all foot</option></select></label>
+        <label class="optc"><input type="checkbox" id="practice" checked> 5 practice trials per limb first (not counted)</label>
         <p class="lead" style="margin-top:12px"><b>Simulate a responder</b> (ex-Gaussian reaction times, keyboard polling,
         anticipations and lapses; the analysis is identical to the live test):</p>
         <div class="row">
@@ -242,31 +243,35 @@ $('btnEstimate').onclick=()=>{ const p=C.pathsFromHeight(clamp(+$('height').valu
 ['Lhand','Lfoot'].forEach(id=>$(id).onchange=reanalyze);
 
 /* ---------- live test: a sequence of blocks ---------- */
-function buildSeq(){ const n=+$('nTrials').value, half=Math.ceil(n/2);
-  return $('design').value==='blocked' ? [['hand',n],['foot',n]] : [['hand',half],['foot',half],['foot',n-half],['hand',n-half]]; }
-function seqText(){ return State.seq.map(([c,n],i)=>(i===State.blockIdx?'▶ ':'')+c+' ×'+n).join(' · '); }
+// The first trials of a session are slower while the person settles in, and they all fall in the hand block, which made
+// foot − hand too short by up to 27 ms in simulation. Five practice trials per limb, recorded but not analysed, remove that.
+const PRACTICE_N=5;
+function buildSeq(){ const n=+$('nTrials').value, half=Math.ceil(n/2), pr=$('practice').checked?[['hand',PRACTICE_N,true],['foot',PRACTICE_N,true]]:[];
+  return pr.concat($('design').value==='blocked' ? [['hand',n],['foot',n]] : [['hand',half],['foot',half],['foot',n-half],['hand',n-half]]); }
+function addTrial(o){ if(State.practice) o.practice=true; State.trials[State.running].push(o); }
+function seqText(){ return State.seq.map(([c,n,pr],i)=>(i===State.blockIdx?'▶ ':'')+(pr?'practice ':'')+c+' ×'+n).join(' · '); }
 function freshSession(){ stopTimers(); State.paused=false; State.goPending=false; State.trials={hand:[],foot:[]}; State.seq=buildSeq(); State.blockIdx=0; State.k=0; State.running=null; State.sourceLabel='live'; State.truth=null; }
-$('design').onchange=$('nTrials').onchange=()=>{ if(!State.running){ freshSession(); updateStatus(); } };
+$('design').onchange=$('nTrials').onchange=$('practice').onchange=()=>{ if(!State.running){ freshSession(); updateStatus(); } };
 $('btnNext').onclick=()=>{ if(State.running) return;
   if(State.sourceLabel!=='live'||!State.seq.length||State.blockIdx>=State.seq.length) freshSession();
-  const [cond,n]=State.seq[State.blockIdx]; State.running=cond; State.perBlock=n; State.idx=0;
+  const [cond,n,pr]=State.seq[State.blockIdx]; State.running=cond; State.practice=!!pr; State.perBlock=n; State.idx=0;
   $('btnNext').disabled=true; nextTrial(); };
 $('btnReset').onclick=resetAll;
 const stim=$('stim');
 function nextTrial(){ if(!State.running) return; if(State.idx>=State.perBlock){ endBlock(); return; }
-  stim.className='stim ready'; stim.innerHTML='wait for green…<small>'+(State.running==='hand'?'finger':'big toe')+' · trial '+(State.idx+1)+' / '+State.perBlock+'</small>';
+  stim.className='stim ready'; stim.innerHTML='wait for green…<small>'+(State.running==='hand'?'finger':'big toe')+' · '+(State.practice?'practice ':'')+'trial '+(State.idx+1)+' / '+State.perBlock+'</small>';
   State.stimOn=false; State.goPending=true; clearTimeout(State.goTimer); State.goTimer=setTimeout(()=>{ State.goPending=false; showGo(); },1100+Math.random()*2400); }
 function showGo(){ if(!State.running||State.paused) return; stim.className='stim go'; stim.innerHTML='TAP!<small>now</small>'; const tCall=performance.now();
   // rAF timestamp: same clock as event.timeStamp; the paint follows within one frame (a constant that cancels in foot−hand)
   requestAnimationFrame(ts=>{ if(!State.running||State.paused) return;
     // a busy page can hold the next frame back; then green appeared at an unknown time, so the trial is redone
-    if(ts-tCall>STALL_MS){ State.trials[State.running].push({rt:NaN,stalled:true,seq:State.k++}); stim.className='stim too'; stim.innerHTML='Screen stalled<small>retrying this trial</small>'; State.nextTimer=setTimeout(nextTrial,900); return; }
+    if(ts-tCall>STALL_MS){ addTrial({rt:NaN,stalled:true,seq:State.k++}); stim.className='stim too'; stim.innerHTML='Screen stalled<small>retrying this trial</small>'; State.nextTimer=setTimeout(nextTrial,900); return; }
     State.stimOn=true; State.t0=ts; }); }
 const STALL_MS=50;
 // A hidden tab or a window behind another one throttles timers and stops painting, so the go signal can appear late or not at
 // all. Any trial in progress is voided and the test waits for the person to come back.
 function pauseTest(why){ if(!State.running||State.paused) return; clearTimeout(State.goTimer); clearTimeout(State.nextTimer);
-  if(State.stimOn||State.goPending) State.trials[State.running].push({rt:NaN,interrupted:true,seq:State.k++});
+  if(State.stimOn||State.goPending) addTrial({rt:NaN,interrupted:true,seq:State.k++});
   State.stimOn=false; State.goPending=false; State.paused=true; stim.className='stim ready'; stim.innerHTML='Paused<small>'+why+'. Tap here or press Space to go on; this trial restarts.</small>'; }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') pauseTest('the tab was hidden'); });
 window.addEventListener('blur',()=>pauseTest('the window lost focus'));
@@ -276,15 +281,15 @@ function inputOf(ev){ return !ev?'unknown':ev.type==='keydown'?'keyboard':(ev.po
 const f0=v=>{ const n=Math.round(v); return n<0?'\u2212'+Math.abs(n):String(Math.abs(n)); };
 function respond(ev){ if(!State.running) return; if(State.paused){ State.paused=false; nextTrial(); return; } const now=(ev&&ev.timeStamp)||performance.now();
   if(!State.stimOn){ clearTimeout(State.goTimer); State.goPending=false; stim.className='stim too'; stim.innerHTML='Too soon!<small>wait for green, retrying</small>';
-    State.trials[State.running].push({rt:NaN,anticip:true,seq:State.k++,input:inputOf(ev)}); State.nextTimer=setTimeout(nextTrial,900); return; }
-  const rt=now-State.t0; State.stimOn=false; State.trials[State.running].push({rt,anticip:false,seq:State.k++,input:inputOf(ev)});
+    addTrial({rt:NaN,anticip:true,seq:State.k++,input:inputOf(ev)}); State.nextTimer=setTimeout(nextTrial,900); return; }
+  const rt=now-State.t0; State.stimOn=false; addTrial({rt,anticip:false,seq:State.k++,input:inputOf(ev)});
   stim.className='stim'; stim.innerHTML='<span class="rtbig">'+Math.round(rt)+' ms</span><small>'+(C.validRT(rt)?'good':rt<C.RT_MIN?'too fast (discarded)':'too slow (discarded)')+'</small>';
   $('sLast').textContent='last: '+Math.round(rt)+' ms'; State.idx++; updateStatus(); State.nextTimer=setTimeout(nextTrial,750); }
 function endBlock(){ State.running=null; State.blockIdx++; $('btnNext').disabled=false;
   const done=State.blockIdx>=State.seq.length;
   stim.className='stim ready'; stim.innerHTML=done?'Sequence complete ✓<small>see your result</small>':'Block done ✓<small>next: '+State.seq[State.blockIdx][0]+' (press Start next block)</small>';
   updateStatus(); reanalyze(); }
-function updateStatus(){ const v=c=>State.trials[c].filter(t=>C.validRT(t.rt)).length;
+function updateStatus(){ const v=c=>State.trials[c].filter(t=>C.validRT(t.rt)&&!t.practice).length;
   $('sHand').textContent='hand: '+v('hand')+' valid'; $('sFoot').textContent='foot: '+v('foot')+' valid';
   $('prog').style.width=State.running?Math.round(State.idx/State.perBlock*100)+'%':'0%';
   $('nextInfo').textContent='Sequence: '+(State.seq.length?seqText():'—'); }
@@ -302,7 +307,7 @@ function simulate(key){ const sc=C.SCENARIOS[key], {Lh,Lf}=paths();
 /* ---------- analysis + render ---------- */
 // Some browsers (Firefox with fingerprinting protection, Safari in some modes) round timestamps to many ms
 const TIMER_RES=(()=>{ let best=Infinity; for(let i=0;i<20;i++){ const a=performance.now(); let b=a; while(b===a) b=performance.now(); best=Math.min(best,b-a); } return best; })();
-function reanalyze(){ const nh=State.trials.hand.filter(t=>C.validRT(t.rt)).length, nf=State.trials.foot.filter(t=>C.validRT(t.rt)).length;
+function reanalyze(){ const nh=State.trials.hand.filter(t=>C.validRT(t.rt)&&!t.practice).length, nf=State.trials.foot.filter(t=>C.validRT(t.rt)&&!t.practice).length;
   if(nh<3||nf<3) return; const {Lh,Lf}=paths();
   State.results=C.analyze(State.trials,{Lh,Lf,biomechAssumed:0,seed:State.sourceLabel.startsWith('sim')&&$('demoSeed').checked?99:(Math.random()*1e9)|0});
   if(!State.sourceLabel.startsWith('sim')&&TIMER_RES>2){ State.results.quality.reasons.push('this browser rounds its clock to about '+TIMER_RES.toFixed(0)+' ms, which adds noise; Chrome or Edge give sub-millisecond timing'); if(State.results.quality.level==='Good') State.results.quality.level='Fair'; }
@@ -393,8 +398,8 @@ function renderSession(){ const box=$('sessionBox'),tb=$('sessBody'); if(!State.
   renderCompare();
   const ds=State.session.map(m=>m.d); $('sessSum').innerHTML=`Mean foot−hand delay <b>${C.mean(ds).toFixed(1)} ms</b>`+(ds.length>1?` ± ${C.sd(ds).toFixed(1)} (SD)`:'')+`, n=${ds.length}.`; }
 function escapeHtml(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-$('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early,input,restarted\n';
-  for(const c of ['hand','foot']) State.trials[c].forEach(t=>{ csv+=`${c},${t.seq??''},${isFinite(t.rt)?t.rt.toFixed(1):''},${C.validRT(t.rt)?1:0},${t.anticip?1:0},${t.input||''},${t.interrupted?'focus lost':t.stalled?'screen stalled':''}\n`; });
+$('btnCsv').onclick=()=>{ if(!State.results) return; let csv='condition,order,rt_ms,valid,early,input,restarted,practice\n';
+  for(const c of ['hand','foot']) State.trials[c].forEach(t=>{ csv+=`${c},${t.seq??''},${isFinite(t.rt)?t.rt.toFixed(1):''},${C.validRT(t.rt)&&!t.practice?1:0},${t.anticip?1:0},${t.input||''},${t.interrupted?'focus lost':t.stalled?'screen stalled':''},${t.practice?1:0}\n`; });
   download('nervespeed_trials.csv',csv,'text/csv'); };
 $('btnJson').onclick=()=>{ const r=State.results; if(!r) return;
   download('nervespeed_report.json',JSON.stringify({ tool:'NerveSpeed v'+C.VERSION, generated:new Date().toISOString(), source:State.sourceLabel, design:$('design').value,
@@ -403,7 +408,7 @@ $('btnJson').onclick=()=>{ const r=State.results; if(!r) return;
     p_foot_not_slower:r.pFootNotSlower, apparent_speed_m_s:r.valid&&isFinite(r.ncv)?+r.ncv.toFixed(2):null,
     apparent_speed_ci95_m_s:r.ncvCI?r.ncvCI.map(v=>isFinite(v)?+v.toFixed(1):null):null, assumed_foot_delay_ms:+$('bAssumed').value,
     conduction_at_50_m_s_ms:r.conductionAtRef!=null?+r.conductionAtRef.toFixed(1):null, beyond_conduction_ms:r.nonConduction!=null?+r.nonConduction.toFixed(1):null,
-    trials_valid:{hand:r.nHand,foot:r.nFoot}, early:r.anticipations, lapses:r.lapses, restarted_focus_lost:r.interrupted, restarted_screen_stalled:r.stalled, drift_spearman:r.driftRho, trials_per_condition_for_10ms:r.nFor10ms,
+    trials_valid:{hand:r.nHand,foot:r.nFoot}, early:r.anticipations, lapses:r.lapses, practice_trials_not_analysed:r.practice, restarted_focus_lost:r.interrupted, restarted_screen_stalled:r.stalled, drift_spearman:r.driftRho, trials_per_condition_for_10ms:r.nFor10ms,
     confidence:r.quality.level, quality_notes:r.quality.reasons, simulation_truth:State.truth&&State.sourceLabel.startsWith('sim')?State.truth:undefined,
     disclaimer:'Educational estimate from reaction time. Not a nerve conduction study. Not a medical device.' },null,2),'application/json'); };
 $('btnPng').onclick=()=>{ const a=document.createElement('a'); a.download='nervespeed_chart.png'; a.href=$('sens').toDataURL('image/png'); a.click(); };

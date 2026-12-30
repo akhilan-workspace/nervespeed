@@ -69,21 +69,28 @@
   };
   function simulate(p) {
     const o = Object.assign({ vTrue: 50, mu: 205, sigma: 22, tau: 35, biomech: 28, Lh: 0.75, Lf: 1.36,
-      nPerBlock: 40, design: 'abba', driftMsPerTrial: 0, pAnticip: 0.04, pLapse: 0.03, pollMs: 8, seed: 1 }, p);
+      nPerBlock: 40, design: 'abba', driftMsPerTrial: 0, warmupMs: 0, practiceMs: 0, practiceN: 0, pAnticip: 0.04, pLapse: 0.03, pollMs: 8, seed: 1 }, p);
     const rng = mulberry32(o.seed);
     // build the trial order
-    const half = Math.ceil(o.nPerBlock / 2), order = [];
+    const half = Math.ceil(o.nPerBlock / 2), order = [], P = o.practiceN;
+    // optional practice: P hand then P foot trials first, recorded but never analysed
+    for (let i = 0; i < P; i++) order.push('hand'); for (let i = 0; i < P; i++) order.push('foot');
     if (o.design === 'blocked') { for (let i = 0; i < o.nPerBlock; i++) order.push('hand'); for (let i = 0; i < o.nPerBlock; i++) order.push('foot'); }
     else { for (const [c, n] of [['hand', half], ['foot', half], ['foot', o.nPerBlock - half], ['hand', o.nPerBlock - half]]) for (let i = 0; i < n; i++) order.push(c); }
+    // block boundaries: every change of condition, and (ABBA) the break between the two foot blocks
+    const blockOf = [], inBlock = []; { let b = 0, i = 0; const sizes = (P ? [P, P] : []).concat(o.design === 'blocked' ? [o.nPerBlock, o.nPerBlock] : [half, half, o.nPerBlock - half, o.nPerBlock - half]);
+      for (const n of sizes) { for (let j = 0; j < n; j++) { blockOf.push(b); inBlock.push(j); i++; } b++; } }
     const trials = { hand: [], foot: [] };
     order.forEach((cond, k) => {
       const L = cond === 'hand' ? o.Lh : o.Lf;
       let rt = o.mu + gauss(rng) * o.sigma + expo(rng, o.tau) + L / o.vTrue * 1000 + (cond === 'foot' ? o.biomech : 0)
-        + rng() * o.pollMs + o.driftMsPerTrial * k;
+        + rng() * o.pollMs + o.driftMsPerTrial * k
+        + o.warmupMs * Math.exp(-inBlock[k])   // slower first trials after each break: warmupMs, then 37%, 14%, …
+        + o.practiceMs * Math.exp(-k / 3);     // practice: the first few trials of the whole session are slower
       let anticip = false;
       if (rng() < o.pAnticip) { rt = -250 + rng() * 340; if (rt < 0) { anticip = true; rt = NaN; } }
       else if (rng() < o.pLapse) rt += 300 + rng() * 500;
-      trials[cond].push({ rt, anticip, seq: k });
+      trials[cond].push(Object.assign({ rt, anticip, seq: k, block: blockOf[k], inBlock: inBlock[k] }, k < 2 * P ? { practice: true } : {}));
     });
     const dL = o.Lf - o.Lh, condMs = dL / o.vTrue * 1000, dTrue = condMs + o.biomech;
     return { trials, order, params: o,
@@ -105,14 +112,16 @@
 
   function analyze(trials, opts) {
     const o = Object.assign({ Lh: 0.75, Lf: 1.36, biomechAssumed: 0, vRef: 50, iters: 2000, seed: 99, ciLevel: 0.95 }, opts);
-    const all = { hand: trials.hand || [], foot: trials.foot || [] };
+    // practice trials are kept in the record (and the CSV) but never analysed
+    const nPractice = (trials.hand || []).concat(trials.foot || []).filter(t => t.practice).length;
+    const all = { hand: (trials.hand || []).filter(t => !t.practice), foot: (trials.foot || []).filter(t => !t.practice) };
     const hand = all.hand.filter(t => validRT(t.rt)).map(t => t.rt), foot = all.foot.filter(t => validRT(t.rt)).map(t => t.rt);
     const dL = o.Lf - o.Lh;
     const res = { version: VERSION, nHand: hand.length, nFoot: foot.length, hand, foot, Lh: o.Lh, Lf: o.Lf, dL,
       anticipations: all.hand.concat(all.foot).filter(t => t.anticip || (Number.isFinite(t.rt) && t.rt < RT_MIN)).length,
       lapses: all.hand.concat(all.foot).filter(t => Number.isFinite(t.rt) && t.rt > RT_MAX).length,
       // trials restarted because the tab lost focus, or because the display stalled before showing green: never counted
-      interrupted: all.hand.concat(all.foot).filter(t => t.interrupted).length, stalled: all.hand.concat(all.foot).filter(t => t.stalled).length,
+      practice: nPractice, interrupted: all.hand.concat(all.foot).filter(t => t.interrupted).length, stalled: all.hand.concat(all.foot).filter(t => t.stalled).length,
       biomechAssumed: o.biomechAssumed, vRef: o.vRef };
     res.mh = median(hand); res.mf = median(foot); res.dMedian = res.mf - res.mh;
     res.iqrH = [quantile(hand, 0.25), quantile(hand, 0.75)]; res.iqrF = [quantile(foot, 0.25), quantile(foot, 0.75)];

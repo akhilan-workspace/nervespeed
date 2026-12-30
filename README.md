@@ -82,6 +82,9 @@ trial planning: trials per condition for a ±10 ms interval, from the observed s
   If the page is busy and green is painted more than 50 ms after it was due, that trial is redone too. Both counts are
   in the CSV and JSON and never enter the estimate.
 
+- **Practice.** The first reactions of a session are slow and would all land in the first hand block, shortening
+  foot − hand. Five practice trials per limb run first and are kept in the CSV but not analysed
+  (`node validation/warmup.js`: a 200 ms slow start biased the gap by up to −25 ms without them and by at most 1.3 ms with them).
 ## 3. Validation (summary)
 
 `node validation/run.js` simulates sessions from an ex-Gaussian reaction-time model with keyboard

@@ -37,4 +37,4 @@ let md = '\n## Round 4: does a better estimator need fewer trials?\n\nGenerated 
 for (const r of rows) md += `| ${r.sc} | ${r.nb} | ${r.med.toFixed(1)} | ${r.hl.toFixed(1)} | ${r.mle.toFixed(1)} | ${(100 * (1 - (r.mle / r.hl) ** 2)).toFixed(0)}% |\n`;
 md += '\nThe likelihood fit saves only a modest share of trials and depends on the ex-Gaussian shape being right, so the app keeps the Hodges–Lehmann shift. The real limit is the between-trial spread of reaction times (about ±40 ms here) against a 12 ms conduction difference, and, for speed, the unmeasured foot movement delay.\n';
 console.log(md);
-if (process.argv.includes('--write')) fs.appendFileSync(path.join(__dirname, 'RESULTS.md'), md);
+if (process.argv.includes('--write')) require('./_results.js')(md);
